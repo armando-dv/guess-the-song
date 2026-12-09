@@ -143,7 +143,7 @@ const I18N = {
     nextRound: 'Siguiente ronda', hostBadge: 'anfitrión',
     gameOver: 'Fin de la partida', winOne: '¡Gana {name}!', tie: 'Empate entre {names}', and: ' y ',
     rematch: 'Revancha con los mismos ajustes', home: 'Inicio',
-    ytLoading: 'Cargando el reproductor de YouTube…', ytNotReady: 'El reproductor aún no está listo.',
+    ytLoading: 'Cargando el reproductor de YouTube…', ytNotReady: 'Empezará en cuanto cargue el vídeo.',
     ytCantPlay: 'No se puede reproducir este vídeo.', discardChange: 'Descartarlo y cambiar', justChange: 'Solo cambiar',
     ytLoadFail: 'No se ha podido cargar YouTube.', ytLoadFailHelp: 'Abre la página desde su dirección web y comprueba la conexión.', retry: 'Reintentar',
     ytErr2: 'El identificador del vídeo no es válido.', ytErr5: 'El reproductor ha tenido un error.',
@@ -177,7 +177,7 @@ const I18N = {
     nextRound: 'Next round', hostBadge: 'host',
     gameOver: 'Game over', winOne: '{name} wins!', tie: 'Tie between {names}', and: ' and ',
     rematch: 'Rematch with the same settings', home: 'Home',
-    ytLoading: 'Loading the YouTube player…', ytNotReady: 'The player is not ready yet.',
+    ytLoading: 'Loading the YouTube player…', ytNotReady: 'It will start as soon as the video loads.',
     ytCantPlay: "This video can't be played.", discardChange: 'Discard it and change', justChange: 'Just change',
     ytLoadFail: 'YouTube could not be loaded.', ytLoadFailHelp: 'Open the page from its web address and check your connection.', retry: 'Retry',
     ytErr2: 'The video ID is not valid.', ytErr5: 'The player had an error.',
@@ -202,7 +202,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.07';
+const VERSION = '0.08';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -356,7 +356,12 @@ function finishPrime() {
 function prime() {
   const g = S.game;
   if (!g || S.screen !== 'round' || S.player !== 'yt' || g.primed || !yt || !ytReady || !ytWanted) return;
-  g.primed = 'loading'; g.wantPlay = false;
+  if (g.wantPlay) {                      // el anfitrión pulsó Reproducir antes de que el reproductor estuviera listo
+    g.primed = 'done'; g.wantPlay = false;
+    try { yt.playVideo(); } catch (e) {}
+    return;
+  }
+  g.primed = 'loading';
   try { yt.mute(); ytCued = ytWanted; yt.loadVideoById(ytWanted); } catch (e) { finishPrime(); return; }
   clearTimeout(primeTimer);
   primeTimer = setTimeout(() => {
@@ -415,6 +420,7 @@ function createYT() {
   }).catch(() => {
     if (token !== mountToken) return;
     ytCreating = false; setNote('');
+    if (S.game) S.game.wantPlay = false;
     setErr(`<div class="warn"><div><b>${t('ytLoadFail')}</b><br>${t('ytLoadFailHelp')}</div>
       <button class="small" data-a="retry">${t('retry')}</button></div>`);
   });
@@ -656,7 +662,7 @@ function togglePlay() {
     updateControls();
     return;
   }
-  if (!yt || !yt.getPlayerState) { setNote(t('ytNotReady')); return; }
+  if (!yt || !ytReady || !yt.getPlayerState) { g.wantPlay = true; setNote(t('ytNotReady')); return; }
   if (g.primed === 'loading') { g.wantPlay = true; try { yt.unMute(); yt.playVideo(); } catch (e) {} return; }
   if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
 }
