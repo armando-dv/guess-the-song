@@ -71,26 +71,6 @@ input[type=text]{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.
 details{background:var(--surface);border-radius:var(--r);padding:14px 16px}
 summary{font-weight:700;cursor:pointer}
 details p{margin-top:10px;color:var(--muted)}
-/* ---- Pantallas más anchas (tablet y ordenador) ---- */
-@media (min-width:600px){
-  .app{max-width:600px;padding-top:max(28px,env(safe-area-inset-top))}
-  h1{font-size:44px}
-}
-@media (hover:hover){
-  button:hover:not(:disabled){filter:brightness(1.12)}
-}
-/* Ronda: vídeo y datos a la izquierda, respuesta y puntos a la derecha */
-@media (min-width:720px) and (orientation:landscape){
-  #roundApp.app{max-width:1180px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:28px;row-gap:14px;align-content:start;grid-auto-rows:min-content}
-  #roundApp > *{grid-column:1}
-  #roundApp > #below{grid-column:2;grid-row:1 / span 6;align-self:start}
-  #roundApp .stage{min-height:0}
-}
-@media (min-width:720px) and (orientation:landscape) and (max-height:520px){
-  #roundApp.app{padding-top:10px;padding-bottom:38px;row-gap:8px}
-  #roundApp .big{font-size:22px}
-  #roundApp .card{padding:10px 14px}
-}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -124,7 +104,7 @@ const SONGS = [
   {id:'kJQP7kiw5Fk', artist:'Luis Fonsi', title:'Despacito', year:2017}
 ];
 
-const VERSION = '0.03';
+const VERSION = '0.04';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
