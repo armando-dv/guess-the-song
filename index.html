@@ -17,7 +17,7 @@
 :root{--bg:#12111a;--surface:#1d1b2b;--surface2:#2c2942;--text:#f4f1ff;--muted:#a9a4c6;--accent:#ff5c8a;--accent2:#ffc857;--ok:#4ade80;--bad:#f87171;--r:16px}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(38px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1{font-size:34px;line-height:1.05;margin:0;letter-spacing:-.5px}
 h2{font-size:19px;margin:6px 0 0}
 p{margin:0}
@@ -71,6 +71,26 @@ input[type=text]{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.
 details{background:var(--surface);border-radius:var(--r);padding:14px 16px}
 summary{font-weight:700;cursor:pointer}
 details p{margin-top:10px;color:var(--muted)}
+/* ---- Pantallas más anchas (tablet y ordenador) ---- */
+@media (min-width:600px){
+  .app{max-width:600px;padding-top:max(28px,env(safe-area-inset-top))}
+  h1{font-size:44px}
+}
+@media (hover:hover){
+  button:hover:not(:disabled){filter:brightness(1.12)}
+}
+/* Ronda: vídeo y datos a la izquierda, respuesta y puntos a la derecha */
+@media (min-width:720px) and (orientation:landscape){
+  #roundApp.app{max-width:1180px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:28px;row-gap:14px;align-content:start;grid-auto-rows:min-content}
+  #roundApp > *{grid-column:1}
+  #roundApp > #below{grid-column:2;grid-row:1 / span 6;align-self:start}
+  #roundApp .stage{min-height:0}
+}
+@media (min-width:720px) and (orientation:landscape) and (max-height:520px){
+  #roundApp.app{padding-top:10px;padding-bottom:38px;row-gap:8px}
+  #roundApp .big{font-size:22px}
+  #roundApp .card{padding:10px 14px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -104,7 +124,7 @@ const SONGS = [
   {id:'kJQP7kiw5Fk', artist:'Luis Fonsi', title:'Despacito', year:2017}
 ];
 
-const VERSION = '0.02';
+const VERSION = '0.03';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
