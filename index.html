@@ -104,7 +104,91 @@ const SONGS = [
   {id:'kJQP7kiw5Fk', artist:'Luis Fonsi', title:'Despacito', year:2017}
 ];
 
-const VERSION = '0.04';
+// ---------- idiomas ----------
+// Todos los textos visibles están aquí. Para añadir un idioma: copiar un bloque, traducirlo y añadirlo a LANGS.
+const I18N = {
+  es: {
+    docTitle: 'Adivina la canción · prototipo',
+    langLabel: 'Idioma', verLabel: 'Versión',
+    tagProto: 'Prototipo · título provisional', title: 'Adivina la canción',
+    tagline: 'Suena una canción y el grupo compite por acertar artista, título y año. Un solo móvil para toda la mesa.',
+    newGame: 'Nueva partida', howTo: 'Cómo se juega',
+    how1: 'En cada ronda un jugador hace de anfitrión: es el único que mira la pantalla. Pulsa Reproducir y los demás escuchan y dicen en voz alta artista, título y año.',
+    how2: 'El anfitrión pulsa Revelar, marca qué ha acertado cada uno y confirma. Luego pasa el móvil al siguiente anfitrión.',
+    how3: 'Puntos: artista 1, título 1, año exacto 2; el año con 1 de diferencia vale 1. El anfitrión no puntúa en su ronda.',
+    footerProto: 'Prototipo sin anuncios ni pago. Las canciones, los años y los vídeos son de ejemplo y no están verificados.',
+    back: '‹ Inicio', players: 'Jugadores', playerPh: 'Jugador {n}', playerAria: 'Nombre del jugador {n}', removeAria: 'Quitar jugador {n}',
+    addPlayer: '+ Añadir jugador', rounds: 'Rondas',
+    scoreRule: 'Puntos: artista 1, título 1, año exacto 2 (1 si fallas por un año).',
+    discarded: '{n} vídeo(s) descartado(s).', reset: 'Restablecer', start: 'Empezar partida',
+    roundOf: 'Ronda {n} de {m}', quit: 'Salir', quitConfirm: '¿Salir? Otra vez',
+    host: 'Anfitrión', hostNote: 'Solo el anfitrión mira la pantalla. Los demás escuchan.',
+    artist: 'Artista', titleBtn: 'Título', year: 'Año', yearOff: 'Año ±1', yearExact: 'Año exacto',
+    changeSong: 'Cambiar canción', videoBroken: 'El vídeo no funciona',
+    answer: 'Respuesta', whoGot: '¿Quién ha acertado?', confirm: 'Confirmar puntos',
+    play: '▶ Reproducir', pause: '⏸ Pausar', reveal: 'Revelar',
+    roundDone: 'Ronda {n} de {m} terminada', was: 'Era', scoreboard: 'Marcador',
+    nextRound: 'Ronda {n}: pasa el móvil a {name}', hostBadge: 'anfitrión',
+    gameOver: 'Fin de la partida', winOne: '¡Gana {name}!', tie: 'Empate entre {names}', and: ' y ',
+    rematch: 'Revancha con los mismos ajustes', home: 'Inicio',
+    ytLoading: 'Cargando el reproductor de YouTube…', ytNotReady: 'El reproductor aún no está listo.',
+    ytCantPlay: 'No se puede reproducir este vídeo.', discardChange: 'Descartarlo y cambiar', justChange: 'Solo cambiar',
+    ytLoadFail: 'No se ha podido cargar YouTube.', ytLoadFailHelp: 'Abre la página desde su dirección web y comprueba la conexión.', retry: 'Reintentar',
+    ytErr2: 'El identificador del vídeo no es válido.', ytErr5: 'El reproductor ha tenido un error.',
+    ytErr100: 'El vídeo no existe o es privado.', ytErr101: 'El titular de los derechos no permite insertar este vídeo.',
+    ytErr153: 'Falta la dirección de origen de la app. Abre la página desde una dirección https.', ytErrN: 'Error {n}',
+    simBadge: 'Reproductor simulado', simNote: 'Aquí iría el reproductor de YouTube. El anfitrión vería el vídeo y su título.'
+  },
+  en: {
+    docTitle: 'Guess the Song · prototype',
+    langLabel: 'Language', verLabel: 'Version',
+    tagProto: 'Prototype · working title', title: 'Guess the Song',
+    tagline: 'A song plays and the group competes to guess the artist, title and year. One phone for the whole table.',
+    newGame: 'New game', howTo: 'How to play',
+    how1: 'Each round one player is the host and the only one who looks at the screen. Press Play; everyone else listens and says the artist, title and year out loud.',
+    how2: 'The host presses Reveal, marks what each player got right and confirms. Then the phone goes to the next host.',
+    how3: 'Points: artist 1, title 1, exact year 2; a year off by 1 earns 1. The host does not score in their own round.',
+    footerProto: 'Prototype with no ads or payments. The songs, years and videos are samples and have not been verified.',
+    back: '‹ Home', players: 'Players', playerPh: 'Player {n}', playerAria: 'Name of player {n}', removeAria: 'Remove player {n}',
+    addPlayer: '+ Add player', rounds: 'Rounds',
+    scoreRule: 'Points: artist 1, title 1, exact year 2 (1 if you miss by one year).',
+    discarded: '{n} video(s) discarded.', reset: 'Reset', start: 'Start game',
+    roundOf: 'Round {n} of {m}', quit: 'Quit', quitConfirm: 'Quit? Tap again',
+    host: 'Host', hostNote: 'Only the host looks at the screen. Everyone else listens.',
+    artist: 'Artist', titleBtn: 'Title', year: 'Year', yearOff: 'Year ±1', yearExact: 'Exact year',
+    changeSong: 'Change song', videoBroken: "The video doesn't work",
+    answer: 'Answer', whoGot: 'Who got it right?', confirm: 'Confirm points',
+    play: '▶ Play', pause: '⏸ Pause', reveal: 'Reveal',
+    roundDone: 'Round {n} of {m} finished', was: 'It was', scoreboard: 'Scoreboard',
+    nextRound: 'Round {n}: pass the phone to {name}', hostBadge: 'host',
+    gameOver: 'Game over', winOne: '{name} wins!', tie: 'Tie between {names}', and: ' and ',
+    rematch: 'Rematch with the same settings', home: 'Home',
+    ytLoading: 'Loading the YouTube player…', ytNotReady: 'The player is not ready yet.',
+    ytCantPlay: "This video can't be played.", discardChange: 'Discard it and change', justChange: 'Just change',
+    ytLoadFail: 'YouTube could not be loaded.', ytLoadFailHelp: 'Open the page from its web address and check your connection.', retry: 'Retry',
+    ytErr2: 'The video ID is not valid.', ytErr5: 'The player had an error.',
+    ytErr100: 'The video does not exist or is private.', ytErr101: 'The rights holder does not allow this video to be embedded.',
+    ytErr153: "The app's origin address is missing. Open the page from an https address.", ytErrN: 'Error {n}',
+    simBadge: 'Simulated player', simNote: 'The YouTube player would go here. The host would see the video and its title.'
+  }
+};
+const LANGS = [['es', 'ES'], ['en', 'EN']];
+const DEFAULT_NAMES = {es: ['Ana', 'Luis', 'Marta'], en: ['Alex', 'Sam', 'Maya']};
+function detectLang() {
+  const q = location.search.match(/[?&]lang=(es|en)\b/);
+  if (q) return q[1];
+  const l = String((navigator.languages && navigator.languages[0]) || navigator.language || 'es').toLowerCase();
+  return l.startsWith('en') ? 'en' : 'es';
+}
+let LANG = detectLang();
+function t(k, p) {
+  let r = (I18N[LANG] && I18N[LANG][k]);
+  if (r === undefined) r = I18N.es[k];
+  if (r === undefined) return k;
+  return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
+}
+
+const VERSION = '0.05';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -114,7 +198,7 @@ if (/[?&]sim\b/.test(location.search)) EMBEDDED = true;
 
 const S = {
   screen: 'home',
-  names: ['Ana', 'Luis', 'Marta'],
+  names: DEFAULT_NAMES[LANG].slice(),
   rounds: 10,
   player: EMBEDDED ? 'sim' : 'yt',
   broken: [],
@@ -128,6 +212,7 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return;
     const d = JSON.parse(raw);
+    if (!/[?&]lang=/.test(location.search) && (d.lang === 'es' || d.lang === 'en')) LANG = d.lang;
     if (Array.isArray(d.names) && d.names.length >= 2 && d.names.length <= 8) S.names = d.names.map(String);
     if ([5, 10, 15].includes(d.rounds)) S.rounds = d.rounds;
     if (Array.isArray(d.broken)) S.broken = d.broken.map(String);
@@ -135,8 +220,23 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({names: S.names, rounds: S.rounds, broken: S.broken}));
+    localStorage.setItem(KEY, JSON.stringify({names: S.names, rounds: S.rounds, broken: S.broken, lang: LANG}));
   } catch (e) {}
+}
+
+// Los nombres por defecto cambian con el idioma, pero los que haya escrito el jugador se respetan.
+function isDefaultNames(n) { return Object.values(DEFAULT_NAMES).some(d => d.length === n.length && d.every((x, i) => x === n[i])); }
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.title = t('docTitle');
+  const v = document.getElementById('ver');
+  v.textContent = 'v' + VERSION; v.setAttribute('aria-label', t('verLabel'));
+}
+function setLang(l) {
+  if (!I18N[l] || l === LANG) return;
+  LANG = l;
+  if (isDefaultNames(S.names)) S.names = DEFAULT_NAMES[LANG].slice();
+  save(); applyLang(); render();
 }
 
 // ---------- utilidades ----------
@@ -196,10 +296,10 @@ function simStart() {
   }, 250);
 }
 function simHTML(s) {
-  return `<div class="sim"><div class="sim-badge">Reproductor simulado</div>
+  return `<div class="sim"><div class="sim-badge">${t('simBadge')}</div>
     <div class="sim-title">${esc(s.artist)} - ${esc(s.title)} (Official Video)</div>
     <div class="bar"><i id="simbar"></i></div>
-    <div class="muted">Aquí iría el reproductor de YouTube. El anfitrión vería el vídeo y su título.</div></div>`;
+    <div class="muted">${t('simNote')}</div></div>`;
 }
 
 // ---------- reproductor de YouTube ----------
@@ -227,23 +327,17 @@ function destroyYT() {
 }
 function setNote(t) { const n = document.getElementById('note'); if (n) n.textContent = t; }
 function setErr(html) { const e = document.getElementById('err'); if (e) e.innerHTML = html; }
-const YT_ERRORS = {
-  2: 'El identificador del vídeo no es válido.',
-  5: 'El reproductor ha tenido un error.',
-  100: 'El vídeo no existe o es privado.',
-  101: 'El titular de los derechos no permite insertar este vídeo.',
-  150: 'El titular de los derechos no permite insertar este vídeo.',
-  153: 'Falta la dirección de origen de la app. Abre la página desde una dirección https.'
-};
+const ytErrText = c => ({2: t('ytErr2'), 5: t('ytErr5'), 100: t('ytErr100'), 101: t('ytErr101'), 150: t('ytErr101'), 153: t('ytErr153')}[c] || t('ytErrN', {n: c}));
 function createYT() {
   const stage = document.getElementById('stage');
   stage.innerHTML = '<div id="ytbox"></div>';
-  setNote('Cargando el reproductor de YouTube…');
+  setNote(t('ytLoading'));
   ytCreating = true;
   const token = mountToken;
   loadYT().then(() => {
     if (token !== mountToken) return;
     const vars = {playsinline: 1, rel: 0, fs: 1};
+    vars.hl = LANG;
     if (/^https?:/.test(location.protocol)) vars.origin = location.origin;
     ytCued = ytWanted;
     yt = new YT.Player('ytbox', {
@@ -258,16 +352,16 @@ function createYT() {
         onError: e => {
           if (token !== mountToken) return;
           setNote('');
-          setErr(`<div class="warn"><div><b>No se puede reproducir este vídeo.</b><br>${esc(YT_ERRORS[e.data] || 'Error ' + e.data)}</div>
-            <div class="row wrap"><button class="small" data-a="broken">Descartarlo y cambiar</button><button class="small ghost" data-a="skip">Solo cambiar</button></div></div>`);
+          setErr(`<div class="warn"><div><b>${t('ytCantPlay')}</b><br>${esc(ytErrText(e.data))}</div>
+            <div class="row wrap"><button class="small" data-a="broken">${t('discardChange')}</button><button class="small ghost" data-a="skip">${t('justChange')}</button></div></div>`);
         }
       }
     });
   }).catch(() => {
     if (token !== mountToken) return;
     ytCreating = false; setNote('');
-    setErr(`<div class="warn"><div><b>No se ha podido cargar YouTube.</b><br>Abre la página desde su dirección web y comprueba la conexión.</div>
-      <button class="small" data-a="retry">Reintentar</button></div>`);
+    setErr(`<div class="warn"><div><b>${t('ytLoadFail')}</b><br>${t('ytLoadFailHelp')}</div>
+      <button class="small" data-a="retry">${t('retry')}</button></div>`);
   });
 }
 // Pone la canción actual en el escenario (crea el reproductor la primera vez; después, solo cambia de vídeo).
@@ -280,42 +374,44 @@ function showSong() {
   simStop(); sim.pos = 0;
   ytWanted = s.id;
   if (yt && ytReady) { if (ytCued !== s.id) { ytCued = s.id; yt.cueVideoById(s.id); } return; }
-  if (ytCreating) { setNote('Cargando el reproductor de YouTube…'); return; }
+  if (ytCreating) { setNote(t('ytLoading')); return; }
   createYT();
 }
 
 // ---------- vistas ----------
+const chip = (a, v, cur, label, extra) => `<button class="chip" data-a="${a}" data-v="${v}" aria-pressed="${String(cur === v)}"${extra || ''}>${label}</button>`;
 function viewHome() {
-  return `<div class="hero stack">
-    <span class="tag">Prototipo · título provisional</span>
-    <h1>Adivina la canción</h1>
-    <p class="muted">Suena una canción y el grupo compite por acertar artista, título y año. Un solo móvil para toda la mesa.</p>
+  const langs = LANGS.map(([c, l]) => chip('lang', c, LANG, l, ` lang="${c}"`)).join('');
+  return `<div class="row"><span class="grow"></span><div class="chips" role="group" aria-label="${t('langLabel')}">${langs}</div></div>
+  <div class="hero stack">
+    <span class="tag">${t('tagProto')}</span>
+    <h1>${t('title')}</h1>
+    <p class="muted">${t('tagline')}</p>
   </div>
-  <button class="primary" data-a="new">Nueva partida</button>
-  <details><summary>Cómo se juega</summary>
-    <p>En cada ronda un jugador hace de anfitrión: es el único que mira la pantalla. Pulsa Reproducir y los demás escuchan y dicen en voz alta artista, título y año.</p>
-    <p>El anfitrión pulsa Revelar, marca qué ha acertado cada uno y confirma. Luego pasa el móvil al siguiente anfitrión.</p>
-    <p>Puntos: artista 1, título 1, año exacto 2. En modo normal, el año con 1 de diferencia vale 1. El anfitrión no puntúa en su ronda.</p>
+  <button class="primary" data-a="new">${t('newGame')}</button>
+  <details><summary>${t('howTo')}</summary>
+    <p>${t('how1')}</p>
+    <p>${t('how2')}</p>
+    <p>${t('how3')}</p>
   </details>
-  <p class="muted">Prototipo sin anuncios ni pago. Las canciones, los años y los vídeos son de ejemplo y no están verificados.</p>`;
+  <p class="muted">${t('footerProto')}</p>`;
 }
 
 function viewSetup() {
   const n = S.names.length;
   const rows = S.names.map((nm, i) => `<div class="row">
-      <input type="text" data-name="${i}" value="${esc(nm)}" maxlength="18" placeholder="Jugador ${i + 1}" aria-label="Nombre del jugador ${i + 1}" autocomplete="off">
-      <button class="small ghost" data-a="delp" data-i="${i}" ${n <= 2 ? 'disabled' : ''} aria-label="Quitar jugador ${i + 1}">✕</button>
+      <input type="text" data-name="${i}" value="${esc(nm)}" maxlength="18" placeholder="${t('playerPh', {n: i + 1})}" aria-label="${t('playerAria', {n: i + 1})}" autocomplete="off">
+      <button class="small ghost" data-a="delp" data-i="${i}" ${n <= 2 ? 'disabled' : ''} aria-label="${t('removeAria', {n: i + 1})}">✕</button>
     </div>`).join('');
-  const chip = (a, v, cur, label) => `<button class="chip" data-a="${a}" data-v="${v}" aria-pressed="${String(cur === v)}">${label}</button>`;
-  return `<div class="row"><button class="small ghost" data-a="home">‹ Inicio</button></div>
-  <h2>Jugadores</h2>
+  return `<div class="row"><button class="small ghost" data-a="home">${t('back')}</button></div>
+  <h2>${t('players')}</h2>
   <div class="stack">${rows}
-    <button class="ghost" data-a="addp" ${n >= 8 ? 'disabled' : ''}>+ Añadir jugador</button></div>
-  <h2>Rondas</h2>
+    <button class="ghost" data-a="addp" ${n >= 8 ? 'disabled' : ''}>${t('addPlayer')}</button></div>
+  <h2>${t('rounds')}</h2>
   <div class="chips">${[5, 10, 15].map(r => chip('rounds', r, S.rounds, r)).join('')}</div>
-  <p class="muted">Puntos: artista 1, título 1, año exacto 2 (1 si fallas por un año).</p>
-  ${S.broken.length ? `<p class="muted">${S.broken.length} vídeo(s) descartado(s). <button class="small ghost" data-a="resetbroken">Restablecer</button></p>` : ''}
-  <button class="primary" data-a="start">Empezar partida</button>`;
+  <p class="muted">${t('scoreRule')}</p>
+  ${S.broken.length ? `<p class="muted">${t('discarded', {n: S.broken.length})} <button class="small ghost" data-a="resetbroken">${t('reset')}</button></p>` : ''}
+  <button class="primary" data-a="start">${t('start')}</button>`;
 }
 
 // Estructura fija de la pantalla de ronda: se construye una vez por partida para no perder el reproductor.
@@ -330,19 +426,19 @@ function viewRoundShell() {
 }
 function updateRoundHead() {
   const g = S.game;
-  document.getElementById('rhead').innerHTML = `<span class="badge">Ronda ${g.round + 1} de ${S.rounds}</span><span class="grow"></span>
-      <button class="small ghost" data-a="quit" id="quitBtn">Salir</button>`;
-  document.getElementById('hostcard').innerHTML = `<div class="muted">Anfitrión</div><div class="big">${esc(g.names[hostIdx()])}</div>
-      <div class="muted">Solo el anfitrión mira la pantalla. Los demás escuchan.</div>`;
+  document.getElementById('rhead').innerHTML = `<span class="badge">${t('roundOf', {n: g.round + 1, m: S.rounds})}</span><span class="grow"></span>
+      <button class="small ghost" data-a="quit" id="quitBtn">${t('quit')}</button>`;
+  document.getElementById('hostcard').innerHTML = `<div class="muted">${t('host')}</div><div class="big">${esc(g.names[hostIdx()])}</div>
+      <div class="muted">${t('hostNote')}</div>`;
 }
 
 function pickRow(i) {
   const g = S.game, p = g.picks[i];
-  const yLabel = p.y === 2 ? 'Año exacto' : p.y === 1 ? 'Año ±1' : 'Año';
+  const yLabel = p.y === 2 ? t('yearExact') : p.y === 1 ? t('yearOff') : t('year');
   return `<div class="card pick"><div class="row"><span class="name grow">${esc(g.names[i])}</span><span class="tot">+${pts(p)}</span></div>
     <div class="row">
-      <button class="tog" data-a="pick" data-i="${i}" data-k="a" aria-pressed="${!!p.a}">Artista</button>
-      <button class="tog" data-a="pick" data-i="${i}" data-k="t" aria-pressed="${!!p.t}">Título</button>
+      <button class="tog" data-a="pick" data-i="${i}" data-k="a" aria-pressed="${!!p.a}">${t('artist')}</button>
+      <button class="tog" data-a="pick" data-i="${i}" data-k="t" aria-pressed="${!!p.t}">${t('titleBtn')}</button>
       <button class="tog" data-a="pick" data-i="${i}" data-k="y" aria-pressed="${p.y > 0}">${yLabel}</button>
     </div></div>`;
 }
@@ -350,22 +446,22 @@ function pickRow(i) {
 function viewBelow() {
   const g = S.game;
   if (!g.revealed) {
-    return `<div class="row wrap"><button class="small ghost" data-a="skip">Cambiar canción</button>
-      <button class="small ghost" data-a="broken">El vídeo no funciona</button></div>`;
+    return `<div class="row wrap"><button class="small ghost" data-a="skip">${t('changeSong')}</button>
+      <button class="small ghost" data-a="broken">${t('videoBroken')}</button></div>`;
   }
   const s = song(), h = hostIdx();
   const rows = g.names.map((_, i) => i === h ? '' : pickRow(i)).join('');
-  return `<div class="card answer"><div class="muted">Respuesta</div>
+  return `<div class="card answer"><div class="muted">${t('answer')}</div>
       <div class="a1">${esc(s.artist)}</div><div class="a2">${esc(s.title)}</div><div class="a3">${s.year}</div></div>
-    <h2>¿Quién ha acertado?</h2>${rows}
-    <button class="primary" data-a="confirm">Confirmar puntos</button>`;
+    <h2>${t('whoGot')}</h2>${rows}
+    <button class="primary" data-a="confirm">${t('confirm')}</button>`;
 }
 
 function updateControls() {
   const g = S.game, el = document.getElementById('controls');
   if (!el) return;
-  el.innerHTML = `<button class="primary grow" data-a="toggle">${g.playing ? '⏸ Pausar' : '▶ Reproducir'}</button>` +
-    (g.revealed ? '' : '<button class="grow" data-a="reveal">Revelar</button>');
+  el.innerHTML = `<button class="primary grow" data-a="toggle">${g.playing ? t('pause') : t('play')}</button>` +
+    (g.revealed ? '' : `<button class="grow" data-a="reveal">${t('reveal')}</button>`);
 }
 function updateBelow() {
   const el = document.getElementById('below');
@@ -377,7 +473,7 @@ function rankRows(showGain) {
   const order = g.names.map((n, i) => i).sort((a, b) => g.scores[b] - g.scores[a]);
   return order.map((i, k) => {
     let badge = '';
-    if (showGain && g.lastGain) badge = i === g.lastHost ? '<span class="gain host">anfitrión</span>' : `<span class="gain">+${g.lastGain[i]}</span>`;
+    if (showGain && g.lastGain) badge = i === g.lastHost ? `<span class="gain host">${t('hostBadge')}</span>` : `<span class="gain">+${g.lastGain[i]}</span>`;
     return `<div class="rank"><span class="pos">${k + 1}</span><span class="nm">${esc(g.names[i])}</span>${badge}<span class="sc">${g.scores[i]}</span></div>`;
   }).join('');
 }
@@ -385,20 +481,20 @@ function rankRows(showGain) {
 function viewBoard() {
   const g = S.game, nextHost = g.names[hostIdx()];
   const s = g.lastSong;
-  return `<span class="badge">Ronda ${g.round} de ${S.rounds} terminada</span>
-    <div class="card"><div class="muted">Era</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
-    <h2>Marcador</h2><div class="card">${rankRows(true)}</div>
-    <button class="primary" data-a="next">Ronda ${g.round + 1}: pasa el móvil a ${esc(nextHost)}</button>`;
+  return `<span class="badge">${t('roundDone', {n: g.round, m: S.rounds})}</span>
+    <div class="card"><div class="muted">${t('was')}</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
+    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div>
+    <button class="primary" data-a="next">${t('nextRound', {n: g.round + 1, name: esc(nextHost)})}</button>`;
 }
 
 function viewEnd() {
   const g = S.game, max = Math.max(...g.scores);
   const winners = g.names.filter((_, i) => g.scores[i] === max);
-  const title = winners.length === 1 ? `¡Gana ${esc(winners[0])}!` : `Empate entre ${winners.map(esc).join(' y ')}`;
-  return `<div class="hero stack"><span class="tag">Fin de la partida</span><h1>${title}</h1></div>
+  const title = winners.length === 1 ? t('winOne', {name: esc(winners[0])}) : t('tie', {names: winners.map(esc).join(t('and'))});
+  return `<div class="hero stack"><span class="tag">${t('gameOver')}</span><h1>${title}</h1></div>
     <div class="card">${rankRows(false)}</div>
-    <button class="primary" data-a="rematch">Revancha con los mismos ajustes</button>
-    <button class="ghost" data-a="home">Inicio</button>`;
+    <button class="primary" data-a="rematch">${t('rematch')}</button>
+    <button class="ghost" data-a="home">${t('home')}</button>`;
 }
 
 const $round = document.getElementById('roundApp');
@@ -428,7 +524,7 @@ function render() {
 
 // ---------- acciones ----------
 function startGame() {
-  const names = S.names.map((n, i) => n.trim() || 'Jugador ' + (i + 1));
+  const names = S.names.map((n, i) => n.trim() || t('playerPh', {n: i + 1}));
   S.names = names.slice();
   save();
   const pool = SONGS.filter(s => !S.broken.includes(s.id));
@@ -457,7 +553,7 @@ function togglePlay() {
     updateControls();
     return;
   }
-  if (!yt || !yt.getPlayerState) { setNote('El reproductor aún no está listo.'); return; }
+  if (!yt || !yt.getPlayerState) { setNote(t('ytNotReady')); return; }
   if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
 }
 function cyclePick(i, k) {
@@ -503,10 +599,11 @@ function onClick(e) {
     case 'confirm': confirmRound(); break;
     case 'next': initPicks(); S.screen = 'round'; render(); break;
     case 'rematch': startGame(); break;
+    case 'lang': setLang(v); break;
     case 'quit': {
       const now = Date.now();
       if (now - S.quitArm < 3000) { S.quitArm = 0; S.screen = 'home'; render(); }
-      else { S.quitArm = now; b.textContent = '¿Salir? Otra vez'; setTimeout(() => { if (b.isConnected) b.textContent = 'Salir'; }, 3000); }
+      else { S.quitArm = now; b.textContent = t('quitConfirm'); setTimeout(() => { if (b.isConnected) b.textContent = t('quit'); }, 3000); }
       break;
     }
   }
@@ -521,8 +618,9 @@ $app.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.name !== undefined) e.target.blur();
 });
 
-document.getElementById('ver').textContent = 'v' + VERSION;
 load();
+if (isDefaultNames(S.names)) S.names = DEFAULT_NAMES[LANG].slice();
+applyLang();
 if (S.player === 'yt') loadYT().catch(() => {});   // adelanta la descarga de la API de YouTube
 render();
 })();
