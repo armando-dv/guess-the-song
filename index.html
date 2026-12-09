@@ -46,7 +46,17 @@ input[type=text]{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.
 .stage{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:16/9;min-height:220px;width:100%}
 .stage iframe{width:100%;height:100%;border:0;display:block}
 #ytbox{width:100%;height:100%}
-#note:empty,#err:empty{display:none}
+#note:empty,#err:empty,#timer:empty{display:none}
+.hostbar{background:#5b3fd6;color:#fff;border-radius:var(--r);padding:12px 16px;font-weight:700}
+.timer{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:var(--r);padding:10px 16px}
+.tnum{font-size:44px;font-weight:800;line-height:1;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.tright{flex:1;display:flex;flex-direction:column;gap:6px}
+.tbar{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--ok)}
+.timer.t-idle .tnum{color:var(--muted)}
+.timer.t-warn .tnum{color:var(--accent2)} .timer.t-warn .tbar i{background:var(--accent2)}
+.timer.t-danger .tnum,.timer.t-over .tnum{color:var(--bad)} .timer.t-danger .tbar i,.timer.t-over .tbar i{background:var(--bad)}
+.timer.t-over{outline:2px solid var(--bad)}
 .sim{height:100%;min-height:220px;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px;background:linear-gradient(160deg,#241f3d,#15131f)}
 .sim-badge{font-size:12px;color:var(--accent2);font-weight:700;text-transform:uppercase;letter-spacing:1px}
 .sim-title{font-size:18px;font-weight:700}
@@ -122,13 +132,15 @@ const I18N = {
     scoreRule: 'Puntos: artista 1, título 1, año exacto 2 (1 si fallas por un año).',
     discarded: '{n} vídeo(s) descartado(s).', reset: 'Restablecer', start: 'Empezar partida',
     roundOf: 'Ronda {n} de {m}', quit: 'Salir', quitConfirm: '¿Salir? Otra vez',
-    host: 'Anfitrión', hostNote: 'Solo el anfitrión mira la pantalla. Los demás escuchan.',
+    hostBar: 'Anfitrión: {name} · solo tú miras', groupLook: 'Pantalla para todo el grupo',
+    handoffTag: 'Pasa el móvil a', handoffNote: 'Es el anfitrión de esta ronda. Los demás, no miréis la pantalla.', handoffGo: 'Soy {name}, empezar',
+    timerIdle: 'El tiempo empieza cuando suene la música', timeUp: 'Se acabó el tiempo',
     artist: 'Artista', titleBtn: 'Título', year: 'Año', yearOff: 'Año ±1', yearExact: 'Año exacto',
     changeSong: 'Cambiar canción', videoBroken: 'El vídeo no funciona',
     answer: 'Respuesta', whoGot: '¿Quién ha acertado?', confirm: 'Confirmar puntos',
     play: '▶ Reproducir', pause: '⏸ Pausar', reveal: 'Revelar',
     roundDone: 'Ronda {n} de {m} terminada', was: 'Era', scoreboard: 'Marcador',
-    nextRound: 'Ronda {n}: pasa el móvil a {name}', hostBadge: 'anfitrión',
+    nextRound: 'Siguiente ronda', hostBadge: 'anfitrión',
     gameOver: 'Fin de la partida', winOne: '¡Gana {name}!', tie: 'Empate entre {names}', and: ' y ',
     rematch: 'Revancha con los mismos ajustes', home: 'Inicio',
     ytLoading: 'Cargando el reproductor de YouTube…', ytNotReady: 'El reproductor aún no está listo.',
@@ -154,13 +166,15 @@ const I18N = {
     scoreRule: 'Points: artist 1, title 1, exact year 2 (1 if you miss by one year).',
     discarded: '{n} video(s) discarded.', reset: 'Reset', start: 'Start game',
     roundOf: 'Round {n} of {m}', quit: 'Quit', quitConfirm: 'Quit? Tap again',
-    host: 'Host', hostNote: 'Only the host looks at the screen. Everyone else listens.',
+    hostBar: 'Host: {name} · only you look', groupLook: 'Screen for the whole group',
+    handoffTag: 'Pass the phone to', handoffNote: "They're the host this round. Everyone else, don't look at the screen.", handoffGo: "I'm {name}, start",
+    timerIdle: 'The clock starts when the music plays', timeUp: "Time's up",
     artist: 'Artist', titleBtn: 'Title', year: 'Year', yearOff: 'Year ±1', yearExact: 'Exact year',
     changeSong: 'Change song', videoBroken: "The video doesn't work",
     answer: 'Answer', whoGot: 'Who got it right?', confirm: 'Confirm points',
     play: '▶ Play', pause: '⏸ Pause', reveal: 'Reveal',
     roundDone: 'Round {n} of {m} finished', was: 'It was', scoreboard: 'Scoreboard',
-    nextRound: 'Round {n}: pass the phone to {name}', hostBadge: 'host',
+    nextRound: 'Next round', hostBadge: 'host',
     gameOver: 'Game over', winOne: '{name} wins!', tie: 'Tie between {names}', and: ' and ',
     rematch: 'Rematch with the same settings', home: 'Home',
     ytLoading: 'Loading the YouTube player…', ytNotReady: 'The player is not ready yet.',
@@ -188,7 +202,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.05';
+const VERSION = '0.06';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -261,6 +275,8 @@ function initPicks() {
   g.picks = g.names.map(() => ({a: 0, t: 0, y: 0}));
   g.revealed = false;
   g.playing = false;
+  g.timerEnd = 0; g.timeUp = false;
+  stopTick();
 }
 
 // ---------- reproductor simulado ----------
@@ -289,7 +305,7 @@ function simStart() {
     }, 260);
   } catch (e) {}
   sim.prog = setInterval(() => {
-    sim.pos += 250 / 30000;
+    sim.pos += 250 / 180000;
     const el = document.getElementById('simbar');
     if (el) el.style.width = Math.min(100, sim.pos * 100) + '%';
     if (sim.pos >= 1) { simStop(); sim.pos = 0; if (S.game) { S.game.playing = false; updateControls(); } }
@@ -348,7 +364,7 @@ function createYT() {
           ytReady = true; ytCreating = false; setNote('');
           if (ytWanted && ytWanted !== ytCued) { ytCued = ytWanted; yt.cueVideoById(ytWanted); }
         },
-        onStateChange: e => { if (token === mountToken && S.game) { S.game.playing = e.data === 1; updateControls(); } },
+        onStateChange: e => { if (token === mountToken && S.game) { S.game.playing = e.data === 1; if (e.data === 1) startTimer(); updateControls(); } },
         onError: e => {
           if (token !== mountToken) return;
           setNote('');
@@ -417,7 +433,8 @@ function viewSetup() {
 // Estructura fija de la pantalla de ronda: se construye una vez por partida para no perder el reproductor.
 function viewRoundShell() {
   return `<div class="row" id="rhead"></div>
-    <div class="card" id="hostcard"></div>
+    <div class="hostbar" id="hostcard"></div>
+    <div id="timer"></div>
     <div class="stage" id="stage"></div>
     <div class="muted" id="note"></div>
     <div id="err"></div>
@@ -428,8 +445,7 @@ function updateRoundHead() {
   const g = S.game;
   document.getElementById('rhead').innerHTML = `<span class="badge">${t('roundOf', {n: g.round + 1, m: S.rounds})}</span><span class="grow"></span>
       <button class="small ghost" data-a="quit" id="quitBtn">${t('quit')}</button>`;
-  document.getElementById('hostcard').innerHTML = `<div class="muted">${t('host')}</div><div class="big">${esc(g.names[hostIdx()])}</div>
-      <div class="muted">${t('hostNote')}</div>`;
+  document.getElementById('hostcard').textContent = t('hostBar', {name: g.names[hostIdx()]});
 }
 
 function pickRow(i) {
@@ -460,8 +476,9 @@ function viewBelow() {
 function updateControls() {
   const g = S.game, el = document.getElementById('controls');
   if (!el) return;
-  el.innerHTML = `<button class="primary grow" data-a="toggle">${g.playing ? t('pause') : t('play')}</button>` +
-    (g.revealed ? '' : `<button class="grow" data-a="reveal">${t('reveal')}</button>`);
+  const late = g.timeUp && !g.revealed;
+  el.innerHTML = `<button class="${late ? '' : 'primary '}grow" data-a="toggle">${g.playing ? t('pause') : t('play')}</button>` +
+    (g.revealed ? '' : `<button class="${late ? 'primary ' : ''}grow" data-a="reveal">${t('reveal')}</button>`);
 }
 function updateBelow() {
   const el = document.getElementById('below');
@@ -478,10 +495,59 @@ function rankRows(showGain) {
   }).join('');
 }
 
+function viewHandoff() {
+  const g = S.game, name = esc(g.names[hostIdx()]);
+  return `<div class="hero stack"><span class="badge" style="align-self:flex-start">${t('roundOf', {n: g.round + 1, m: S.rounds})}</span>
+    <span class="tag">${t('handoffTag')}</span><h1>${name}</h1><p class="muted">${t('handoffNote')}</p></div>
+    <button class="primary" data-a="go">${t('handoffGo', {name})}</button>`;
+}
+
+// ---------- temporizador de respuesta ----------
+// 30 s desde que empieza a sonar la música. No para la canción: al llegar a 0 solo avisa (pitido y vibración).
+const TIMER_SECONDS = 30;
+let tickId = null;
+function stopTick() { clearInterval(tickId); tickId = null; }
+function beep() {
+  try {
+    if (!sim.ctx) sim.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sim.ctx.resume) sim.ctx.resume();
+    const o = sim.ctx.createOscillator(), gn = sim.ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880; gn.gain.value = 0.15;
+    o.connect(gn); gn.connect(sim.ctx.destination);
+    o.start(); o.stop(sim.ctx.currentTime + 0.35);
+  } catch (e) {}
+}
+function startTimer() {
+  const g = S.game;
+  if (!g || g.timerEnd || g.revealed) return;
+  g.timerEnd = Date.now() + TIMER_SECONDS * 1000;
+  stopTick(); tickId = setInterval(tickTimer, 200); tickTimer();
+}
+function tickTimer() {
+  const g = S.game;
+  if (!g || !g.timerEnd) { stopTick(); return; }
+  if (!g.timeUp && Date.now() >= g.timerEnd) {
+    g.timeUp = true; stopTick();
+    try { if (navigator.vibrate) navigator.vibrate([300, 100, 300]); } catch (e) {}
+    beep(); updateControls();
+  }
+  updateTimer();
+}
+function updateTimer() {
+  const el = document.getElementById('timer'), g = S.game;
+  if (!el) return;
+  if (!g || g.revealed) { el.innerHTML = ''; return; }
+  const total = TIMER_SECONDS * 1000;
+  const left = g.timerEnd ? Math.max(0, g.timerEnd - Date.now()) : total;
+  const secs = Math.ceil(left / 1000);
+  const cls = !g.timerEnd ? 't-idle' : g.timeUp ? 't-over' : secs <= 5 ? 't-danger' : secs <= 10 ? 't-warn' : '';
+  el.innerHTML = `<div class="timer ${cls}" role="timer"><span class="tnum">${secs}</span><div class="tright"><div class="tbar"><i style="width:${(left / total * 100).toFixed(1)}%"></i></div><div class="muted">${g.timeUp ? t('timeUp') : !g.timerEnd ? t('timerIdle') : '&nbsp;'}</div></div></div>`;
+}
+
 function viewBoard() {
   const g = S.game, nextHost = g.names[hostIdx()];
   const s = g.lastSong;
-  return `<span class="badge">${t('roundDone', {n: g.round, m: S.rounds})}</span>
+  return `<span class="tag">${t('groupLook')}</span><span class="badge" style="align-self:flex-start">${t('roundDone', {n: g.round, m: S.rounds})}</span>
     <div class="card"><div class="muted">${t('was')}</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
     <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div>
     <button class="primary" data-a="next">${t('nextRound', {n: g.round + 1, name: esc(nextHost)})}</button>`;
@@ -500,6 +566,7 @@ function viewEnd() {
 const $round = document.getElementById('roundApp');
 let roundBuilt = false;
 function teardownRound() {
+  stopTick();
   destroyYT();
   $round.innerHTML = '';
   roundBuilt = false;
@@ -512,11 +579,11 @@ function render() {
       roundBuilt = true;
       showSong();
     }
-    updateRoundHead(); updateControls(); updateBelow();
+    updateRoundHead(); updateTimer(); updateControls(); updateBelow();
   } else {
-    if (S.screen !== 'board') teardownRound();   // en el marcador se conserva el reproductor para la siguiente ronda
+    if (S.screen !== 'board' && S.screen !== 'handoff') teardownRound();   // en el marcador se conserva el reproductor para la siguiente ronda
     $round.hidden = true; $app.hidden = false;
-    const v = {home: viewHome, setup: viewSetup, board: viewBoard, end: viewEnd}[S.screen];
+    const v = {home: viewHome, setup: viewSetup, handoff: viewHandoff, board: viewBoard, end: viewEnd}[S.screen];
     $app.innerHTML = v();
   }
   window.scrollTo(0, 0);
@@ -531,7 +598,7 @@ function startGame() {
   S.game = {names, order: shuffle(pool.length >= 3 ? pool : SONGS), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], revealed: false, playing: false, lastGain: null, lastHost: 0, lastSong: null};
   initPicks();
   teardownRound();
-  S.screen = 'round';
+  S.screen = 'handoff';
   render();
 }
 function changeSong(markBroken) {
@@ -543,13 +610,14 @@ function changeSong(markBroken) {
   }
   g.ptr++;
   initPicks();
-  showSong(); updateControls(); updateBelow();
+  showSong(); updateTimer(); updateControls(); updateBelow();
 }
 function togglePlay() {
   const g = S.game;
   if (S.player === 'sim') {
     if (g.playing) simStop(); else simStart();
     g.playing = !g.playing;
+    if (g.playing) startTimer();
     updateControls();
     return;
   }
@@ -571,7 +639,7 @@ function confirmRound() {
   g.round++;
   g.ptr++;
   try { if (yt && ytReady) yt.pauseVideo(); } catch (e) {}
-  simStop(); g.playing = false;
+  simStop(); stopTick(); g.playing = false;
   S.screen = g.round >= S.rounds ? 'end' : 'board';
   render();
   // Mientras se mira el marcador, se deja ya cargada (sin reproducir) la canción de la siguiente ronda.
@@ -591,13 +659,14 @@ function onClick(e) {
     case 'resetbroken': S.broken = []; save(); render(); break;
     case 'start': startGame(); break;
     case 'toggle': togglePlay(); break;
-    case 'reveal': S.game.revealed = true; updateControls(); updateBelow(); break;
+    case 'reveal': S.game.revealed = true; stopTick(); updateTimer(); updateControls(); updateBelow(); break;
     case 'skip': changeSong(false); break;
     case 'broken': changeSong(true); break;
     case 'retry': ytLoading = null; ytCreating = false; showSong(); break;
     case 'pick': cyclePick(i, b.dataset.k); break;
     case 'confirm': confirmRound(); break;
-    case 'next': initPicks(); S.screen = 'round'; render(); break;
+    case 'next': S.screen = 'handoff'; render(); break;
+    case 'go': initPicks(); S.screen = 'round'; render(); break;
     case 'rematch': startGame(); break;
     case 'lang': setLang(v); break;
     case 'quit': {
