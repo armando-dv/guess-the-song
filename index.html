@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Adivina la canción · prototipo</title>
+<meta name="claude:search" content="Juego de fiesta para móvil: suena una canción y los jugadores adivinan artista, título y año. Un anfitrión rotatorio mira la pantalla y los demás solo escuchan. Tiene marcador, modo normal y modo experto. Se parece a los juegos de cartas musicales con código QR, pero sin cartas.">
+<meta name="theme-color" content="#12111a">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#12111a;--surface:#1d1b2b;--surface2:#2c2942;--text:#f4f1ff;--muted:#a9a4c6;--accent:#ff5c8a;--accent2:#ffc857;--ok:#4ade80;--bad:#f87171;--r:16px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:34px;line-height:1.05;margin:0;letter-spacing:-.5px}
+h2{font-size:19px;margin:6px 0 0}
+p{margin:0}
+.muted{color:var(--muted);font-size:14px}
+.card{background:var(--surface);border-radius:var(--r);padding:16px}
+.row{display:flex;gap:10px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1}
+.stack{display:flex;flex-direction:column;gap:10px}
+button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:52px;padding:0 18px;background:var(--surface2);font-weight:600;cursor:pointer;touch-action:manipulation}
+button.primary{background:linear-gradient(135deg,var(--accent),#ff8a5c);color:#1a0b12}
+button.ghost{background:transparent;border:1.5px solid var(--surface2)}
+button.small{min-height:40px;font-size:14px;padding:0 14px}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+input[type=text]{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--bg);color:var(--text);font:inherit;padding:0 14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 16px}
+.chip[aria-pressed=true]{background:var(--accent);color:#1a0b12}
+.badge{display:inline-block;background:var(--surface2);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
+.hero{padding:28px 0 8px}
+.tag{color:var(--accent2);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.big{font-size:26px;font-weight:800;line-height:1.1}
+.stage{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:16/9;min-height:220px;width:100%}
+.stage iframe{width:100%;height:100%;border:0;display:block}
+#ytbox{width:100%;height:100%}
+#note:empty,#err:empty{display:none}
+.sim{height:100%;min-height:220px;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px;background:linear-gradient(160deg,#241f3d,#15131f)}
+.sim-badge{font-size:12px;color:var(--accent2);font-weight:700;text-transform:uppercase;letter-spacing:1px}
+.sim-title{font-size:18px;font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.answer .a1{font-size:24px;font-weight:800}
+.answer .a2{font-size:19px;margin-top:2px}
+.answer .a3{font-size:40px;font-weight:800;color:var(--accent2);margin-top:6px}
+.pick{display:flex;flex-direction:column;gap:10px}
+.pick .name{font-weight:700;font-size:17px}
+.pick .tot{font-weight:800;color:var(--accent2)}
+.tog{min-height:48px;flex:1;padding:0 8px;font-size:15px}
+.tog[aria-pressed=true]{background:var(--ok);color:#06210f}
+.rank{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--surface2)}
+.rank:last-child{border-bottom:0}
+.rank .pos{width:28px;font-weight:800;color:var(--muted)}
+.rank .nm{flex:1;font-weight:700}
+.rank .sc{font-weight:800;font-size:20px}
+.gain{background:var(--ok);color:#06210f;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
+.gain.host{background:var(--surface2);color:var(--muted)}
+.warn{background:#3a1d26;border:1.5px solid var(--bad);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
+details{background:var(--surface);border-radius:var(--r);padding:14px 16px}
+summary{font-weight:700;cursor:pointer}
+details p{margin-top:10px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app" id="app"></main>
+<script>
+(() => {
+'use strict';
+
+// Canciones de ejemplo. Los años y los identificadores de vídeo NO están verificados.
+const SONGS = [
+  {id:'fJ9rUzIMcZQ', artist:'Queen', title:'Bohemian Rhapsody', year:1975},
+  {id:'xFrGuyw1V8s', artist:'ABBA', title:'Dancing Queen', year:1976},
+  {id:'1k8craCGpgs', artist:'Journey', title:"Don't Stop Believin'", year:1981},
+  {id:'btPJPFnesV4', artist:'Survivor', title:'Eye of the Tiger', year:1982},
+  {id:'Zi_XLOBDo_Y', artist:'Michael Jackson', title:'Billie Jean', year:1983},
+  {id:'OMOGaugKpzs', artist:'The Police', title:'Every Breath You Take', year:1983},
+  {id:'9jK-NcRmVcw', artist:'Europe', title:'The Final Countdown', year:1986},
+  {id:'dQw4w9WgXcQ', artist:'Rick Astley', title:'Never Gonna Give You Up', year:1987},
+  {id:'eH3giaIzONA', artist:'Whitney Houston', title:'I Wanna Dance with Somebody', year:1987},
+  {id:'hTWKbfoikeg', artist:'Nirvana', title:'Smells Like Teen Spirit', year:1991},
+  {id:'bx1Bh8ZvH84', artist:'Oasis', title:'Wonderwall', year:1995},
+  {id:'rYEDA3JcQqw', artist:'Adele', title:'Rolling in the Deep', year:2010},
+  {id:'pRpeEdMmmQ0', artist:'Shakira', title:'Waka Waka (This Time for Africa)', year:2010},
+  {id:'5NV6Rdv1a3I', artist:'Daft Punk', title:'Get Lucky', year:2013},
+  {id:'ZbZSe6N_BXs', artist:'Pharrell Williams', title:'Happy', year:2013},
+  {id:'OPf0YbXqDm0', artist:'Mark Ronson ft. Bruno Mars', title:'Uptown Funk', year:2014},
+  {id:'JGwWNGJdvx8', artist:'Ed Sheeran', title:'Shape of You', year:2017},
+  {id:'kJQP7kiw5Fk', artist:'Luis Fonsi', title:'Despacito', year:2017}
+];
+
+const KEY = 'adivina-proto-v1';
+let EMBEDDED = false;
+try { EMBEDDED = window.self !== window.top; } catch (e) { EMBEDDED = true; }
+
+const S = {
+  screen: 'home',
+  names: ['Ana', 'Luis', 'Marta'],
+  mode: 'normal',
+  rounds: 10,
+  player: EMBEDDED ? 'sim' : 'yt',
+  broken: [],
+  game: null,
+  quitArm: 0
+};
+
+// ---------- almacenamiento ligero ----------
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (Array.isArray(d.names) && d.names.length >= 2 && d.names.length <= 8) S.names = d.names.map(String);
+    if (d.mode === 'normal' || d.mode === 'experto') S.mode = d.mode;
+    if ([5, 10, 15].includes(d.rounds)) S.rounds = d.rounds;
+    if (d.player === 'sim' || d.player === 'yt') S.player = d.player;
+    if (Array.isArray(d.broken)) S.broken = d.broken.map(String);
+  } catch (e) {}
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({names: S.names, mode: S.mode, rounds: S.rounds, player: S.player, broken: S.broken}));
+  } catch (e) {}
+}
+
+// ---------- utilidades ----------
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+// Puntos: artista 1, título 1, año exacto 2, año con 1 de diferencia 1 (solo modo normal)
+function pts(p) {
+  return (p.a ? 1 : 0) + (p.t ? 1 : 0) + (p.y === 2 ? 2 : p.y === 1 ? 1 : 0);
+}
+function song() { const g = S.game; return g.order[g.ptr % g.order.length]; }
+function hostIdx() { const g = S.game; return g.round % g.names.length; }
+function initPicks() {
+  const g = S.game;
+  g.picks = g.names.map(() => ({a: 0, t: 0, y: 0}));
+  g.revealed = false;
+  g.playing = false;
+}
+
+// ---------- reproductor simulado ----------
+const sim = {pos: 0, tick: null, prog: null, ctx: null, gain: null};
+function simStop() {
+  clearInterval(sim.tick); clearInterval(sim.prog);
+  sim.tick = sim.prog = null;
+}
+function simStart() {
+  simStop();
+  try {
+    if (!sim.ctx) sim.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (sim.ctx.resume) sim.ctx.resume();
+    if (!sim.gain) { sim.gain = sim.ctx.createGain(); sim.gain.gain.value = 0.05; sim.gain.connect(sim.ctx.destination); }
+    const notes = [261.6, 329.6, 392, 523.3, 392, 329.6];
+    let i = 0;
+    sim.tick = setInterval(() => {
+      try {
+        const o = sim.ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = notes[i++ % notes.length];
+        o.connect(sim.gain);
+        o.start();
+        o.stop(sim.ctx.currentTime + 0.22);
+      } catch (e) {}
+    }, 260);
+  } catch (e) {}
+  sim.prog = setInterval(() => {
+    sim.pos += 250 / 30000;
+    const el = document.getElementById('simbar');
+    if (el) el.style.width = Math.min(100, sim.pos * 100) + '%';
+    if (sim.pos >= 1) { simStop(); sim.pos = 0; if (S.game) { S.game.playing = false; updateControls(); } }
+  }, 250);
+}
+function simHTML(s) {
+  return `<div class="sim"><div class="sim-badge">Reproductor simulado</div>
+    <div class="sim-title">${esc(s.artist)} - ${esc(s.title)} (Official Video)</div>
+    <div class="bar"><i id="simbar"></i></div>
+    <div class="muted">Aquí iría el reproductor de YouTube. El anfitrión vería el vídeo y su título.</div></div>`;
+}
+
+// ---------- reproductor de YouTube ----------
+let yt = null, ytLoading = null, mountToken = 0;
+function loadYT() {
+  if (ytLoading) return ytLoading;
+  ytLoading = new Promise((resolve, reject) => {
+    if (window.YT && window.YT.Player) return resolve();
+    const t = setTimeout(() => { ytLoading = null; reject(new Error('timeout')); }, 10000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(t); resolve(); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { clearTimeout(t); ytLoading = null; reject(new Error('script')); };
+    document.head.appendChild(s);
+  });
+  return ytLoading;
+}
+function unmountPlayer() {
+  mountToken++;
+  simStop(); sim.pos = 0;
+  try { if (yt && yt.destroy) yt.destroy(); } catch (e) {}
+  yt = null;
+}
+function setNote(t) { const n = document.getElementById('note'); if (n) n.textContent = t; }
+function setErr(html) { const e = document.getElementById('err'); if (e) e.innerHTML = html; }
+const YT_ERRORS = {
+  2: 'El identificador del vídeo no es válido.',
+  5: 'El reproductor ha tenido un error.',
+  100: 'El vídeo no existe o es privado.',
+  101: 'El titular de los derechos no permite insertar este vídeo.',
+  150: 'El titular de los derechos no permite insertar este vídeo.',
+  153: 'Falta la dirección de origen de la app. Abre la página desde una dirección https.'
+};
+function mountPlayer() {
+  unmountPlayer();
+  setErr(''); setNote('');
+  const stage = document.getElementById('stage');
+  const s = song();
+  if (S.player === 'sim') { stage.innerHTML = simHTML(s); return; }
+  stage.innerHTML = '<div id="ytbox"></div>';
+  setNote('Cargando el reproductor de YouTube…');
+  const token = mountToken;
+  loadYT().then(() => {
+    if (token !== mountToken) return;
+    const vars = {playsinline: 1, rel: 0, fs: 1};
+    if (/^https?:/.test(location.protocol)) vars.origin = location.origin;
+    yt = new YT.Player('ytbox', {
+      width: '100%', height: '100%', videoId: s.id, playerVars: vars,
+      events: {
+        onReady: () => { if (token === mountToken) setNote(''); },
+        onStateChange: e => { if (token === mountToken && S.game) { S.game.playing = e.data === 1; updateControls(); } },
+        onError: e => {
+          if (token !== mountToken) return;
+          setNote('');
+          setErr(`<div class="warn"><div><b>No se puede reproducir este vídeo.</b><br>${esc(YT_ERRORS[e.data] || 'Error ' + e.data)}</div>
+            <div class="row wrap"><button class="small" data-a="broken">Descartarlo y cambiar</button><button class="small ghost" data-a="skip">Solo cambiar</button></div></div>`);
+        }
+      }
+    });
+  }).catch(() => {
+    if (token !== mountToken) return;
+    setNote('');
+    setErr(`<div class="warn"><div><b>No se ha podido cargar YouTube.</b><br>Si ves esto dentro de la app de Claude, es normal: ahí los reproductores externos están bloqueados. Abre la página desde su dirección web, o usa el reproductor simulado.</div>
+      <button class="small" data-a="usesim">Usar el reproductor simulado</button></div>`);
+  });
+}
+
+// ---------- vistas ----------
+function viewHome() {
+  return `<div class="hero stack">
+    <span class="tag">Prototipo · título provisional</span>
+    <h1>Adivina la canción</h1>
+    <p class="muted">Suena una canción y el grupo compite por acertar artista, título y año. Un solo móvil para toda la mesa.</p>
+  </div>
+  <button class="primary" data-a="new">Nueva partida</button>
+  <details><summary>Cómo se juega</summary>
+    <p>En cada ronda un jugador hace de anfitrión: es el único que mira la pantalla. Pulsa Reproducir y los demás escuchan y dicen en voz alta artista, título y año.</p>
+    <p>El anfitrión pulsa Revelar, marca qué ha acertado cada uno y confirma. Luego pasa el móvil al siguiente anfitrión.</p>
+    <p>Puntos: artista 1, título 1, año exacto 2. En modo normal, el año con 1 de diferencia vale 1. El anfitrión no puntúa en su ronda.</p>
+  </details>
+  <p class="muted">Prototipo sin anuncios ni pago. Las canciones, los años y los vídeos son de ejemplo y no están verificados.</p>`;
+}
+
+function viewSetup() {
+  const n = S.names.length;
+  const rows = S.names.map((nm, i) => `<div class="row">
+      <input type="text" data-name="${i}" value="${esc(nm)}" maxlength="18" placeholder="Jugador ${i + 1}" aria-label="Nombre del jugador ${i + 1}" autocomplete="off">
+      <button class="small ghost" data-a="delp" data-i="${i}" ${n <= 2 ? 'disabled' : ''} aria-label="Quitar jugador ${i + 1}">✕</button>
+    </div>`).join('');
+  const chip = (a, v, cur, label) => `<button class="chip" data-a="${a}" data-v="${v}" aria-pressed="${String(cur === v)}">${label}</button>`;
+  return `<div class="row"><button class="small ghost" data-a="home">‹ Inicio</button></div>
+  <h2>Jugadores</h2>
+  <div class="stack">${rows}
+    <button class="ghost" data-a="addp" ${n >= 8 ? 'disabled' : ''}>+ Añadir jugador</button></div>
+  <h2>Modo</h2>
+  <div class="chips">${chip('mode', 'normal', S.mode, 'Normal')}${chip('mode', 'experto', S.mode, 'Experto')}</div>
+  <p class="muted">${S.mode === 'normal' ? 'Normal: el año con 1 de diferencia vale 1 punto.' : 'Experto: solo cuenta el año exacto.'}</p>
+  <h2>Rondas</h2>
+  <div class="chips">${[5, 10, 15].map(r => chip('rounds', r, S.rounds, r)).join('')}</div>
+  <h2>Reproductor</h2>
+  <div class="chips">${chip('player', 'sim', S.player, 'Simulado')}${chip('player', 'yt', S.player, 'YouTube')}</div>
+  <p class="muted">${S.player === 'sim' ? 'Simulado: sin vídeo ni música real, para probar el flujo del juego.' : 'YouTube: el reproductor oficial. Hay que abrir la página desde su dirección web.'}</p>
+  ${S.broken.length ? `<p class="muted">${S.broken.length} vídeo(s) descartado(s). <button class="small ghost" data-a="resetbroken">Restablecer</button></p>` : ''}
+  <button class="primary" data-a="start">Empezar partida</button>`;
+}
+
+function viewRound() {
+  const g = S.game;
+  return `<div class="row"><span class="badge">Ronda ${g.round + 1} de ${S.rounds}</span><span class="grow"></span>
+      <button class="small ghost" data-a="quit" id="quitBtn">Salir</button></div>
+    <div class="card"><div class="muted">Anfitrión</div><div class="big">${esc(g.names[hostIdx()])}</div>
+      <div class="muted">Solo el anfitrión mira la pantalla. Los demás escuchan.</div></div>
+    <div class="stage" id="stage"></div>
+    <div class="muted" id="note"></div>
+    <div id="err"></div>
+    <div class="row" id="controls"></div>
+    <div class="stack" id="below"></div>`;
+}
+
+function pickRow(i) {
+  const g = S.game, p = g.picks[i];
+  const yLabel = p.y === 2 ? 'Año exacto' : p.y === 1 ? 'Año ±1' : 'Año';
+  return `<div class="card pick"><div class="row"><span class="name grow">${esc(g.names[i])}</span><span class="tot">+${pts(p)}</span></div>
+    <div class="row">
+      <button class="tog" data-a="pick" data-i="${i}" data-k="a" aria-pressed="${!!p.a}">Artista</button>
+      <button class="tog" data-a="pick" data-i="${i}" data-k="t" aria-pressed="${!!p.t}">Título</button>
+      <button class="tog" data-a="pick" data-i="${i}" data-k="y" aria-pressed="${p.y > 0}">${yLabel}</button>
+    </div></div>`;
+}
+
+function viewBelow() {
+  const g = S.game;
+  if (!g.revealed) {
+    return `<div class="row wrap"><button class="small ghost" data-a="skip">Cambiar canción</button>
+      <button class="small ghost" data-a="broken">El vídeo no funciona</button></div>`;
+  }
+  const s = song(), h = hostIdx();
+  const rows = g.names.map((_, i) => i === h ? '' : pickRow(i)).join('');
+  return `<div class="card answer"><div class="muted">Respuesta</div>
+      <div class="a1">${esc(s.artist)}</div><div class="a2">${esc(s.title)}</div><div class="a3">${s.year}</div></div>
+    <h2>¿Quién ha acertado?</h2>${rows}
+    <button class="primary" data-a="confirm">Confirmar puntos</button>`;
+}
+
+function updateControls() {
+  const g = S.game, el = document.getElementById('controls');
+  if (!el) return;
+  el.innerHTML = `<button class="primary grow" data-a="toggle">${g.playing ? '⏸ Pausar' : '▶ Reproducir'}</button>` +
+    (g.revealed ? '' : '<button class="grow" data-a="reveal">Revelar</button>');
+}
+function updateBelow() {
+  const el = document.getElementById('below');
+  if (el) el.innerHTML = viewBelow();
+}
+
+function rankRows(showGain) {
+  const g = S.game;
+  const order = g.names.map((n, i) => i).sort((a, b) => g.scores[b] - g.scores[a]);
+  return order.map((i, k) => {
+    let badge = '';
+    if (showGain && g.lastGain) badge = i === g.lastHost ? '<span class="gain host">anfitrión</span>' : `<span class="gain">+${g.lastGain[i]}</span>`;
+    return `<div class="rank"><span class="pos">${k + 1}</span><span class="nm">${esc(g.names[i])}</span>${badge}<span class="sc">${g.scores[i]}</span></div>`;
+  }).join('');
+}
+
+function viewBoard() {
+  const g = S.game, nextHost = g.names[hostIdx()];
+  const s = g.lastSong;
+  return `<span class="badge">Ronda ${g.round} de ${S.rounds} terminada</span>
+    <div class="card"><div class="muted">Era</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
+    <h2>Marcador</h2><div class="card">${rankRows(true)}</div>
+    <button class="primary" data-a="next">Ronda ${g.round + 1}: pasa el móvil a ${esc(nextHost)}</button>`;
+}
+
+function viewEnd() {
+  const g = S.game, max = Math.max(...g.scores);
+  const winners = g.names.filter((_, i) => g.scores[i] === max);
+  const title = winners.length === 1 ? `¡Gana ${esc(winners[0])}!` : `Empate entre ${winners.map(esc).join(' y ')}`;
+  return `<div class="hero stack"><span class="tag">Fin de la partida</span><h1>${title}</h1></div>
+    <div class="card">${rankRows(false)}</div>
+    <button class="primary" data-a="rematch">Revancha con los mismos ajustes</button>
+    <button class="ghost" data-a="home">Inicio</button>`;
+}
+
+function render() {
+  unmountPlayer();
+  const v = {home: viewHome, setup: viewSetup, round: viewRound, board: viewBoard, end: viewEnd}[S.screen];
+  $app.innerHTML = v();
+  window.scrollTo(0, 0);
+  if (S.screen === 'round') { mountPlayer(); updateControls(); updateBelow(); }
+}
+
+// ---------- acciones ----------
+function startGame() {
+  const names = S.names.map((n, i) => n.trim() || 'Jugador ' + (i + 1));
+  S.names = names.slice();
+  save();
+  const pool = SONGS.filter(s => !S.broken.includes(s.id));
+  S.game = {names, order: shuffle(pool.length >= 3 ? pool : SONGS), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], revealed: false, playing: false, lastGain: null, lastHost: 0, lastSong: null};
+  initPicks();
+  S.screen = 'round';
+  render();
+}
+function changeSong(markBroken) {
+  const g = S.game;
+  if (markBroken) {
+    const id = song().id;
+    if (!S.broken.includes(id)) S.broken.push(id);
+    save();
+  }
+  g.ptr++;
+  initPicks();
+  mountPlayer(); updateControls(); updateBelow();
+}
+function togglePlay() {
+  const g = S.game;
+  if (S.player === 'sim') {
+    if (g.playing) simStop(); else simStart();
+    g.playing = !g.playing;
+    updateControls();
+    return;
+  }
+  if (!yt || !yt.getPlayerState) { setNote('El reproductor aún no está listo.'); return; }
+  if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
+}
+function cyclePick(i, k) {
+  const p = S.game.picks[i];
+  if (k === 'y') p.y = S.mode === 'experto' ? (p.y ? 0 : 2) : (p.y + 1) % 3;
+  else p[k] = p[k] ? 0 : 1;
+  updateBelow();
+}
+function confirmRound() {
+  const g = S.game, h = hostIdx();
+  g.lastGain = g.names.map((_, i) => i === h ? 0 : pts(g.picks[i]));
+  g.lastGain.forEach((x, i) => { g.scores[i] += x; });
+  g.lastHost = h;
+  g.lastSong = song();
+  g.round++;
+  g.ptr++;
+  S.screen = g.round >= S.rounds ? 'end' : 'board';
+  render();
+}
+
+$app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.dataset.a, i = Number(b.dataset.i), v = b.dataset.v;
+  switch (a) {
+    case 'new': S.screen = 'setup'; render(); break;
+    case 'home': S.screen = 'home'; render(); break;
+    case 'addp': if (S.names.length < 8) { S.names.push(''); render(); } break;
+    case 'delp': if (S.names.length > 2) { S.names.splice(i, 1); render(); } break;
+    case 'mode': S.mode = v; save(); render(); break;
+    case 'rounds': S.rounds = Number(v); save(); render(); break;
+    case 'player': S.player = v; save(); render(); break;
+    case 'resetbroken': S.broken = []; save(); render(); break;
+    case 'start': startGame(); break;
+    case 'toggle': togglePlay(); break;
+    case 'reveal': S.game.revealed = true; updateControls(); updateBelow(); break;
+    case 'skip': changeSong(false); break;
+    case 'broken': changeSong(true); break;
+    case 'usesim': S.player = 'sim'; save(); mountPlayer(); break;
+    case 'pick': cyclePick(i, b.dataset.k); break;
+    case 'confirm': confirmRound(); break;
+    case 'next': initPicks(); S.screen = 'round'; render(); break;
+    case 'rematch': startGame(); break;
+    case 'quit': {
+      const now = Date.now();
+      if (now - S.quitArm < 3000) { S.quitArm = 0; S.screen = 'home'; render(); }
+      else { S.quitArm = now; b.textContent = '¿Salir? Otra vez'; setTimeout(() => { if (b.isConnected) b.textContent = 'Salir'; }, 3000); }
+      break;
+    }
+  }
+});
+$app.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.name !== undefined) S.names[Number(t.dataset.name)] = t.value;
+});
+$app.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.name !== undefined) e.target.blur();
+});
+
+load();
+render();
+})();
+</script>
+</body>
+</html>
