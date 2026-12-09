@@ -138,7 +138,7 @@ const I18N = {
     artist: 'Artista', titleBtn: 'Título', year: 'Año', yearOff: 'Año ±1', yearExact: 'Año exacto',
     changeSong: 'Cambiar canción', videoBroken: 'El vídeo no funciona',
     answer: 'Respuesta', whoGot: '¿Quién ha acertado?', confirm: 'Confirmar puntos',
-    play: '▶ Reproducir', pause: '⏸ Pausar', reveal: 'Revelar',
+    play: '▶ Reproducir', pause: '⏸ Pausar',
     roundDone: 'Ronda {n} de {m} terminada', was: 'Era', scoreboard: 'Marcador',
     nextRound: 'Siguiente ronda', hostBadge: 'anfitrión',
     gameOver: 'Fin de la partida', winOne: '¡Gana {name}!', tie: 'Empate entre {names}', and: ' y ',
@@ -172,7 +172,7 @@ const I18N = {
     artist: 'Artist', titleBtn: 'Title', year: 'Year', yearOff: 'Year ±1', yearExact: 'Exact year',
     changeSong: 'Change song', videoBroken: "The video doesn't work",
     answer: 'Answer', whoGot: 'Who got it right?', confirm: 'Confirm points',
-    play: '▶ Play', pause: '⏸ Pause', reveal: 'Reveal',
+    play: '▶ Play', pause: '⏸ Pause',
     roundDone: 'Round {n} of {m} finished', was: 'It was', scoreboard: 'Scoreboard',
     nextRound: 'Next round', hostBadge: 'host',
     gameOver: 'Game over', winOne: '{name} wins!', tie: 'Tie between {names}', and: ' and ',
@@ -202,7 +202,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.06';
+const VERSION = '0.07';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -273,7 +273,7 @@ function hostIdx() { const g = S.game; return g.round % g.names.length; }
 function initPicks() {
   const g = S.game;
   g.picks = g.names.map(() => ({a: 0, t: 0, y: 0}));
-  g.revealed = false;
+  finishPrime(); g.primed = ''; g.wantPlay = false;
   g.playing = false;
   g.timerEnd = 0; g.timeUp = false;
   stopTick();
@@ -344,6 +344,25 @@ function destroyYT() {
 function setNote(t) { const n = document.getElementById('note'); if (n) n.textContent = t; }
 function setErr(html) { const e = document.getElementById('err'); if (e) e.innerHTML = html; }
 const ytErrText = c => ({2: t('ytErr2'), 5: t('ytErr5'), 100: t('ytErr100'), 101: t('ytErr101'), 150: t('ytErr101'), 153: t('ytErr153')}[c] || t('ytErrN', {n: c}));
+// Precarga: el vídeo se carga en silencio y se deja en pausa para que Reproducir sea inmediato, como reanudar tras una pausa.
+// Solo se hace con el reproductor a la vista (pantalla de ronda): YouTube permite arrancar solo si se ve más de la mitad del reproductor.
+let primeTimer = null;
+function finishPrime() {
+  clearTimeout(primeTimer);
+  const g = S.game;
+  if (g) { g.primed = 'done'; g.wantPlay = false; }
+  try { if (yt && ytReady && yt.unMute) yt.unMute(); } catch (e) {}
+}
+function prime() {
+  const g = S.game;
+  if (!g || S.screen !== 'round' || S.player !== 'yt' || g.primed || !yt || !ytReady || !ytWanted) return;
+  g.primed = 'loading'; g.wantPlay = false;
+  try { yt.mute(); ytCued = ytWanted; yt.loadVideoById(ytWanted); } catch (e) { finishPrime(); return; }
+  clearTimeout(primeTimer);
+  primeTimer = setTimeout(() => {
+    if (S.game && S.game.primed === 'loading') { try { yt.pauseVideo(); } catch (e) {} finishPrime(); }
+  }, 8000);
+}
 function createYT() {
   const stage = document.getElementById('stage');
   stage.innerHTML = '<div id="ytbox"></div>';
@@ -363,11 +382,31 @@ function createYT() {
           if (token !== mountToken) return;
           ytReady = true; ytCreating = false; setNote('');
           if (ytWanted && ytWanted !== ytCued) { ytCued = ytWanted; yt.cueVideoById(ytWanted); }
+          prime();
         },
-        onStateChange: e => { if (token === mountToken && S.game) { S.game.playing = e.data === 1; if (e.data === 1) startTimer(); updateControls(); } },
+        onAutoplayBlocked: () => { if (token === mountToken && S.game && S.game.primed === 'loading') finishPrime(); },
+        onStateChange: e => {
+          if (token !== mountToken || !S.game) return;
+          const g = S.game;
+          if (g.primed === 'loading') {
+            if (e.data === 1) {
+              if (!g.wantPlay) { try { yt.pauseVideo(); } catch (x) {} return; }
+              finishPrime();                 // el anfitrión ya había pulsado Reproducir: sigue sonando
+            } else if (e.data === 2) {
+              const want = g.wantPlay;
+              try { yt.seekTo(0, true); } catch (x) {}
+              finishPrime();
+              if (want) { try { yt.playVideo(); } catch (x) {} }
+              updateControls(); return;
+            } else return;
+          }
+          g.playing = e.data === 1;
+          if (e.data === 1) startTimer();
+          updateControls();
+        },
         onError: e => {
           if (token !== mountToken) return;
-          setNote('');
+          setNote(''); if (S.game && S.game.primed === 'loading') finishPrime();
           setErr(`<div class="warn"><div><b>${t('ytCantPlay')}</b><br>${esc(ytErrText(e.data))}</div>
             <div class="row wrap"><button class="small" data-a="broken">${t('discardChange')}</button><button class="small ghost" data-a="skip">${t('justChange')}</button></div></div>`);
         }
@@ -389,7 +428,7 @@ function showSong() {
   if (S.player === 'sim') { destroyYT(); stage.innerHTML = simHTML(s); return; }
   simStop(); sim.pos = 0;
   ytWanted = s.id;
-  if (yt && ytReady) { if (ytCued !== s.id) { ytCued = s.id; yt.cueVideoById(s.id); } return; }
+  if (yt && ytReady) { if (ytCued !== s.id) { ytCued = s.id; yt.cueVideoById(s.id); } prime(); return; }
   if (ytCreating) { setNote(t('ytLoading')); return; }
   createYT();
 }
@@ -460,25 +499,20 @@ function pickRow(i) {
 }
 
 function viewBelow() {
-  const g = S.game;
-  if (!g.revealed) {
-    return `<div class="row wrap"><button class="small ghost" data-a="skip">${t('changeSong')}</button>
-      <button class="small ghost" data-a="broken">${t('videoBroken')}</button></div>`;
-  }
-  const s = song(), h = hostIdx();
+  const g = S.game, s = song(), h = hostIdx();
   const rows = g.names.map((_, i) => i === h ? '' : pickRow(i)).join('');
   return `<div class="card answer"><div class="muted">${t('answer')}</div>
       <div class="a1">${esc(s.artist)}</div><div class="a2">${esc(s.title)}</div><div class="a3">${s.year}</div></div>
     <h2>${t('whoGot')}</h2>${rows}
-    <button class="primary" data-a="confirm">${t('confirm')}</button>`;
+    <button class="primary" data-a="confirm">${t('confirm')}</button>
+    <div class="row wrap"><button class="small ghost" data-a="skip">${t('changeSong')}</button>
+      <button class="small ghost" data-a="broken">${t('videoBroken')}</button></div>`;
 }
 
 function updateControls() {
   const g = S.game, el = document.getElementById('controls');
   if (!el) return;
-  const late = g.timeUp && !g.revealed;
-  el.innerHTML = `<button class="${late ? '' : 'primary '}grow" data-a="toggle">${g.playing ? t('pause') : t('play')}</button>` +
-    (g.revealed ? '' : `<button class="${late ? 'primary ' : ''}grow" data-a="reveal">${t('reveal')}</button>`);
+  el.innerHTML = `<button class="primary grow" data-a="toggle">${g.playing ? t('pause') : t('play')}</button>`;
 }
 function updateBelow() {
   const el = document.getElementById('below');
@@ -519,7 +553,7 @@ function beep() {
 }
 function startTimer() {
   const g = S.game;
-  if (!g || g.timerEnd || g.revealed) return;
+  if (!g || g.timerEnd) return;
   g.timerEnd = Date.now() + TIMER_SECONDS * 1000;
   stopTick(); tickId = setInterval(tickTimer, 200); tickTimer();
 }
@@ -536,7 +570,7 @@ function tickTimer() {
 function updateTimer() {
   const el = document.getElementById('timer'), g = S.game;
   if (!el) return;
-  if (!g || g.revealed) { el.innerHTML = ''; return; }
+  if (!g) { el.innerHTML = ''; return; }
   const total = TIMER_SECONDS * 1000;
   const left = g.timerEnd ? Math.max(0, g.timerEnd - Date.now()) : total;
   const secs = Math.ceil(left / 1000);
@@ -580,6 +614,7 @@ function render() {
       showSong();
     }
     updateRoundHead(); updateTimer(); updateControls(); updateBelow();
+    prime();
   } else {
     if (S.screen !== 'board' && S.screen !== 'handoff') teardownRound();   // en el marcador se conserva el reproductor para la siguiente ronda
     $round.hidden = true; $app.hidden = false;
@@ -595,7 +630,7 @@ function startGame() {
   S.names = names.slice();
   save();
   const pool = SONGS.filter(s => !S.broken.includes(s.id));
-  S.game = {names, order: shuffle(pool.length >= 3 ? pool : SONGS), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], revealed: false, playing: false, lastGain: null, lastHost: 0, lastSong: null};
+  S.game = {names, order: shuffle(pool.length >= 3 ? pool : SONGS), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], playing: false, lastGain: null, lastHost: 0, lastSong: null};
   initPicks();
   teardownRound();
   S.screen = 'handoff';
@@ -622,6 +657,7 @@ function togglePlay() {
     return;
   }
   if (!yt || !yt.getPlayerState) { setNote(t('ytNotReady')); return; }
+  if (g.primed === 'loading') { g.wantPlay = true; try { yt.unMute(); yt.playVideo(); } catch (e) {} return; }
   if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
 }
 function cyclePick(i, k) {
@@ -659,7 +695,6 @@ function onClick(e) {
     case 'resetbroken': S.broken = []; save(); render(); break;
     case 'start': startGame(); break;
     case 'toggle': togglePlay(); break;
-    case 'reveal': S.game.revealed = true; stopTick(); updateTimer(); updateControls(); updateBelow(); break;
     case 'skip': changeSong(false); break;
     case 'broken': changeSong(true); break;
     case 'retry': ytLoading = null; ytCreating = false; showSong(); break;
