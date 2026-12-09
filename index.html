@@ -7,6 +7,9 @@
 <meta name="claude:search" content="Juego de fiesta para móvil: suena una canción y los jugadores adivinan artista, título y año. Un anfitrión rotatorio mira la pantalla y los demás solo escuchan. Tiene marcador, modo normal y modo experto. Se parece a los juegos de cartas musicales con código QR, pero sin cartas.">
 <meta name="theme-color" content="#12111a">
 <meta name="robots" content="noindex">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.google.com">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -38,6 +41,7 @@ input[type=text]{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.
 .hero{padding:28px 0 8px}
 .tag{color:var(--accent2);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
 .big{font-size:26px;font-weight:800;line-height:1.1}
+.app[hidden]{display:none}
 .stage{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:16/9;min-height:220px;width:100%}
 .stage iframe{width:100%;height:100%;border:0;display:block}
 #ytbox{width:100%;height:100%}
@@ -71,6 +75,7 @@ details p{margin-top:10px;color:var(--muted)}
 </head>
 <body>
 <main class="app" id="app"></main>
+<main class="app" id="roundApp" hidden></main>
 <script>
 (() => {
 'use strict';
@@ -195,7 +200,9 @@ function simHTML(s) {
 }
 
 // ---------- reproductor de YouTube ----------
-let yt = null, ytLoading = null, mountToken = 0;
+// Un único reproductor que se crea al empezar la partida y se reutiliza en todas las rondas:
+// cada canción nueva se carga con cueVideoById (sin volver a arrancar el iframe).
+let yt = null, ytReady = false, ytCreating = false, ytWanted = null, ytCued = null, ytLoading = null, mountToken = 0;
 function loadYT() {
   if (ytLoading) return ytLoading;
   ytLoading = new Promise((resolve, reject) => {
@@ -209,11 +216,11 @@ function loadYT() {
   });
   return ytLoading;
 }
-function unmountPlayer() {
+function destroyYT() {
   mountToken++;
   simStop(); sim.pos = 0;
   try { if (yt && yt.destroy) yt.destroy(); } catch (e) {}
-  yt = null;
+  yt = null; ytReady = false; ytCreating = false; ytWanted = null; ytCued = null;
 }
 function setNote(t) { const n = document.getElementById('note'); if (n) n.textContent = t; }
 function setErr(html) { const e = document.getElementById('err'); if (e) e.innerHTML = html; }
@@ -225,23 +232,25 @@ const YT_ERRORS = {
   150: 'El titular de los derechos no permite insertar este vídeo.',
   153: 'Falta la dirección de origen de la app. Abre la página desde una dirección https.'
 };
-function mountPlayer() {
-  unmountPlayer();
-  setErr(''); setNote('');
+function createYT() {
   const stage = document.getElementById('stage');
-  const s = song();
-  if (S.player === 'sim') { stage.innerHTML = simHTML(s); return; }
   stage.innerHTML = '<div id="ytbox"></div>';
   setNote('Cargando el reproductor de YouTube…');
+  ytCreating = true;
   const token = mountToken;
   loadYT().then(() => {
     if (token !== mountToken) return;
     const vars = {playsinline: 1, rel: 0, fs: 1};
     if (/^https?:/.test(location.protocol)) vars.origin = location.origin;
+    ytCued = ytWanted;
     yt = new YT.Player('ytbox', {
-      width: '100%', height: '100%', videoId: s.id, playerVars: vars,
+      width: '100%', height: '100%', videoId: ytWanted, playerVars: vars,
       events: {
-        onReady: () => { if (token === mountToken) setNote(''); },
+        onReady: () => {
+          if (token !== mountToken) return;
+          ytReady = true; ytCreating = false; setNote('');
+          if (ytWanted && ytWanted !== ytCued) { ytCued = ytWanted; yt.cueVideoById(ytWanted); }
+        },
         onStateChange: e => { if (token === mountToken && S.game) { S.game.playing = e.data === 1; updateControls(); } },
         onError: e => {
           if (token !== mountToken) return;
@@ -253,10 +262,23 @@ function mountPlayer() {
     });
   }).catch(() => {
     if (token !== mountToken) return;
-    setNote('');
+    ytCreating = false; setNote('');
     setErr(`<div class="warn"><div><b>No se ha podido cargar YouTube.</b><br>Si ves esto dentro de la app de Claude, es normal: ahí los reproductores externos están bloqueados. Abre la página desde su dirección web, o usa el reproductor simulado.</div>
       <button class="small" data-a="usesim">Usar el reproductor simulado</button></div>`);
   });
+}
+// Pone la canción actual en el escenario (crea el reproductor la primera vez; después, solo cambia de vídeo).
+function showSong() {
+  setErr(''); setNote('');
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  const s = song();
+  if (S.player === 'sim') { destroyYT(); stage.innerHTML = simHTML(s); return; }
+  simStop(); sim.pos = 0;
+  ytWanted = s.id;
+  if (yt && ytReady) { if (ytCued !== s.id) { ytCued = s.id; yt.cueVideoById(s.id); } return; }
+  if (ytCreating) { setNote('Cargando el reproductor de YouTube…'); return; }
+  createYT();
 }
 
 // ---------- vistas ----------
@@ -298,17 +320,22 @@ function viewSetup() {
   <button class="primary" data-a="start">Empezar partida</button>`;
 }
 
-function viewRound() {
-  const g = S.game;
-  return `<div class="row"><span class="badge">Ronda ${g.round + 1} de ${S.rounds}</span><span class="grow"></span>
-      <button class="small ghost" data-a="quit" id="quitBtn">Salir</button></div>
-    <div class="card"><div class="muted">Anfitrión</div><div class="big">${esc(g.names[hostIdx()])}</div>
-      <div class="muted">Solo el anfitrión mira la pantalla. Los demás escuchan.</div></div>
+// Estructura fija de la pantalla de ronda: se construye una vez por partida para no perder el reproductor.
+function viewRoundShell() {
+  return `<div class="row" id="rhead"></div>
+    <div class="card" id="hostcard"></div>
     <div class="stage" id="stage"></div>
     <div class="muted" id="note"></div>
     <div id="err"></div>
     <div class="row" id="controls"></div>
     <div class="stack" id="below"></div>`;
+}
+function updateRoundHead() {
+  const g = S.game;
+  document.getElementById('rhead').innerHTML = `<span class="badge">Ronda ${g.round + 1} de ${S.rounds}</span><span class="grow"></span>
+      <button class="small ghost" data-a="quit" id="quitBtn">Salir</button>`;
+  document.getElementById('hostcard').innerHTML = `<div class="muted">Anfitrión</div><div class="big">${esc(g.names[hostIdx()])}</div>
+      <div class="muted">Solo el anfitrión mira la pantalla. Los demás escuchan.</div>`;
 }
 
 function pickRow(i) {
@@ -376,12 +403,29 @@ function viewEnd() {
     <button class="ghost" data-a="home">Inicio</button>`;
 }
 
+const $round = document.getElementById('roundApp');
+let roundBuilt = false;
+function teardownRound() {
+  destroyYT();
+  $round.innerHTML = '';
+  roundBuilt = false;
+}
 function render() {
-  unmountPlayer();
-  const v = {home: viewHome, setup: viewSetup, round: viewRound, board: viewBoard, end: viewEnd}[S.screen];
-  $app.innerHTML = v();
+  if (S.screen === 'round') {
+    $app.hidden = true; $round.hidden = false;
+    if (!roundBuilt) {
+      $round.innerHTML = viewRoundShell();
+      roundBuilt = true;
+      showSong();
+    }
+    updateRoundHead(); updateControls(); updateBelow();
+  } else {
+    if (S.screen !== 'board') teardownRound();   // en el marcador se conserva el reproductor para la siguiente ronda
+    $round.hidden = true; $app.hidden = false;
+    const v = {home: viewHome, setup: viewSetup, board: viewBoard, end: viewEnd}[S.screen];
+    $app.innerHTML = v();
+  }
   window.scrollTo(0, 0);
-  if (S.screen === 'round') { mountPlayer(); updateControls(); updateBelow(); }
 }
 
 // ---------- acciones ----------
@@ -392,6 +436,7 @@ function startGame() {
   const pool = SONGS.filter(s => !S.broken.includes(s.id));
   S.game = {names, order: shuffle(pool.length >= 3 ? pool : SONGS), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], revealed: false, playing: false, lastGain: null, lastHost: 0, lastSong: null};
   initPicks();
+  teardownRound();
   S.screen = 'round';
   render();
 }
@@ -404,7 +449,7 @@ function changeSong(markBroken) {
   }
   g.ptr++;
   initPicks();
-  mountPlayer(); updateControls(); updateBelow();
+  showSong(); updateControls(); updateBelow();
 }
 function togglePlay() {
   const g = S.game;
@@ -431,11 +476,15 @@ function confirmRound() {
   g.lastSong = song();
   g.round++;
   g.ptr++;
+  try { if (yt && ytReady) yt.pauseVideo(); } catch (e) {}
+  simStop(); g.playing = false;
   S.screen = g.round >= S.rounds ? 'end' : 'board';
   render();
+  // Mientras se mira el marcador, se deja ya cargada (sin reproducir) la canción de la siguiente ronda.
+  if (S.screen === 'board') { initPicks(); showSong(); }
 }
 
-$app.addEventListener('click', e => {
+function onClick(e) {
   const b = e.target.closest('[data-a]');
   if (!b) return;
   const a = b.dataset.a, i = Number(b.dataset.i), v = b.dataset.v;
@@ -453,7 +502,7 @@ $app.addEventListener('click', e => {
     case 'reveal': S.game.revealed = true; updateControls(); updateBelow(); break;
     case 'skip': changeSong(false); break;
     case 'broken': changeSong(true); break;
-    case 'usesim': S.player = 'sim'; save(); mountPlayer(); break;
+    case 'usesim': S.player = 'sim'; save(); showSong(); break;
     case 'pick': cyclePick(i, b.dataset.k); break;
     case 'confirm': confirmRound(); break;
     case 'next': initPicks(); S.screen = 'round'; render(); break;
@@ -465,7 +514,9 @@ $app.addEventListener('click', e => {
       break;
     }
   }
-});
+}
+$app.addEventListener('click', onClick);
+$round.addEventListener('click', onClick);
 $app.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset && t.dataset.name !== undefined) S.names[Number(t.dataset.name)] = t.value;
@@ -475,6 +526,7 @@ $app.addEventListener('keydown', e => {
 });
 
 load();
+if (S.player === 'yt') loadYT().catch(() => {});   // adelanta la descarga de la API de YouTube
 render();
 })();
 </script>
