@@ -128,7 +128,7 @@ const I18N = {
     how3: 'Puntos: artista 1, título 1, año exacto 2; el año con 1 de diferencia vale 1. El anfitrión no puntúa en su ronda.',
     footerProto: 'Prototipo sin anuncios ni pago. Las canciones, los años y los vídeos son de ejemplo y no están verificados.',
     back: '‹ Inicio', players: 'Jugadores', playerPh: 'Jugador {n}', playerAria: 'Nombre del jugador {n}', removeAria: 'Quitar jugador {n}',
-    addPlayer: '+ Añadir jugador', rounds: 'Rondas',
+    addPlayer: '+ Añadir jugador', rounds: 'Rondas', timerLabel: 'Tiempo para responder', noLimit: 'Sin límite', secShort: '{n} s',
     scoreRule: 'Puntos: artista 1, título 1, año exacto 2 (1 si fallas por un año).',
     discarded: '{n} vídeo(s) descartado(s).', reset: 'Restablecer', start: 'Empezar partida',
     roundOf: 'Ronda {n} de {m}', quit: 'Salir', quitConfirm: '¿Salir? Otra vez',
@@ -162,7 +162,7 @@ const I18N = {
     how3: 'Points: artist 1, title 1, exact year 2; a year off by 1 earns 1. The host does not score in their own round.',
     footerProto: 'Prototype with no ads or payments. The songs, years and videos are samples and have not been verified.',
     back: '‹ Home', players: 'Players', playerPh: 'Player {n}', playerAria: 'Name of player {n}', removeAria: 'Remove player {n}',
-    addPlayer: '+ Add player', rounds: 'Rounds',
+    addPlayer: '+ Add player', rounds: 'Rounds', timerLabel: 'Time to answer', noLimit: 'No limit', secShort: '{n} s',
     scoreRule: 'Points: artist 1, title 1, exact year 2 (1 if you miss by one year).',
     discarded: '{n} video(s) discarded.', reset: 'Reset', start: 'Start game',
     roundOf: 'Round {n} of {m}', quit: 'Quit', quitConfirm: 'Quit? Tap again',
@@ -202,7 +202,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.09';
+const VERSION = '0.10';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -214,11 +214,14 @@ const S = {
   screen: 'home',
   names: DEFAULT_NAMES[LANG].slice(),
   rounds: 10,
+  timer: 30,
   player: EMBEDDED ? 'sim' : 'yt',
   broken: [],
   game: null,
   quitArm: 0
 };
+
+const TIMER_OPTIONS = [15, 30, 45, 60, 0]; // segundos; 0 = sin límite
 
 // ---------- almacenamiento ligero ----------
 function load() {
@@ -229,12 +232,13 @@ function load() {
     if (!/[?&]lang=/.test(location.search) && (d.lang === 'es' || d.lang === 'en')) LANG = d.lang;
     if (Array.isArray(d.names) && d.names.length >= 2 && d.names.length <= 8) S.names = d.names.map(String);
     if ([5, 10, 15].includes(d.rounds)) S.rounds = d.rounds;
+    if (TIMER_OPTIONS.includes(d.timer)) S.timer = d.timer;
     if (Array.isArray(d.broken)) S.broken = d.broken.map(String);
   } catch (e) {}
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({names: S.names, rounds: S.rounds, broken: S.broken, lang: LANG}));
+    localStorage.setItem(KEY, JSON.stringify({names: S.names, rounds: S.rounds, timer: S.timer, broken: S.broken, lang: LANG}));
   } catch (e) {}
 }
 
@@ -458,6 +462,8 @@ function viewSetup() {
     <button class="ghost" data-a="addp" ${n >= 8 ? 'disabled' : ''}>${t('addPlayer')}</button></div>
   <h2>${t('rounds')}</h2>
   <div class="chips">${[5, 10, 15].map(r => chip('rounds', r, S.rounds, r)).join('')}</div>
+  <h2>${t('timerLabel')}</h2>
+  <div class="chips">${TIMER_OPTIONS.map(x => chip('timer', x, S.timer, x ? t('secShort', {n: x}) : t('noLimit'))).join('')}</div>
   <p class="muted">${t('scoreRule')}</p>
   ${S.broken.length ? `<p class="muted">${t('discarded', {n: S.broken.length})} <button class="small ghost" data-a="resetbroken">${t('reset')}</button></p>` : ''}
   <button class="primary" data-a="start">${t('start')}</button>`;
@@ -532,8 +538,7 @@ function viewHandoff() {
 }
 
 // ---------- temporizador de respuesta ----------
-// 30 s desde que empieza a sonar la música. No para la canción: al llegar a 0 solo avisa (pitido y vibración).
-const TIMER_SECONDS = 30;
+// S.timer segundos (30 por defecto) desde que empieza a sonar la música; 0 = sin límite. No para la canción: al llegar a 0 solo avisa (pitido y vibración).
 let tickId = null;
 function stopTick() { clearInterval(tickId); tickId = null; }
 function beep() {
@@ -548,8 +553,8 @@ function beep() {
 }
 function startTimer() {
   const g = S.game;
-  if (!g || g.timerEnd) return;
-  g.timerEnd = Date.now() + TIMER_SECONDS * 1000;
+  if (!g || g.timerEnd || !S.timer) return;
+  g.timerEnd = Date.now() + S.timer * 1000;
   stopTick(); tickId = setInterval(tickTimer, 200); tickTimer();
 }
 function tickTimer() {
@@ -565,8 +570,8 @@ function tickTimer() {
 function updateTimer() {
   const el = document.getElementById('timer'), g = S.game;
   if (!el) return;
-  if (!g) { el.innerHTML = ''; return; }
-  const total = TIMER_SECONDS * 1000;
+  if (!g || !S.timer) { el.innerHTML = ''; return; }
+  const total = S.timer * 1000;
   const left = g.timerEnd ? Math.max(0, g.timerEnd - Date.now()) : total;
   const secs = Math.ceil(left / 1000);
   const cls = !g.timerEnd ? 't-idle' : g.timeUp ? 't-over' : secs <= 5 ? 't-danger' : secs <= 10 ? 't-warn' : '';
@@ -686,6 +691,7 @@ function onClick(e) {
     case 'addp': if (S.names.length < 8) { S.names.push(''); render(); } break;
     case 'delp': if (S.names.length > 2) { S.names.splice(i, 1); render(); } break;
     case 'rounds': S.rounds = Number(v); save(); render(); break;
+    case 'timer': S.timer = Number(v); save(); render(); break;
     case 'resetbroken': S.broken = []; save(); render(); break;
     case 'start': startGame(); break;
     case 'toggle': togglePlay(); break;
