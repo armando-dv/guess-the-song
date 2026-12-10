@@ -37,6 +37,10 @@ input[type=text]{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{min-height:44px;padding:0 16px}
 .chip[aria-pressed=true]{background:var(--accent);color:#1a0b12}
+.chip small{margin-left:6px;font-size:12px;font-weight:500;opacity:.75}
+h3{font-size:15px;margin:4px 0 -2px;color:var(--muted);font-weight:600}
+.filters .chip{min-height:40px;padding:0 12px;font-size:14px}
+#songcount{align-self:flex-start}
 .badge{display:inline-block;background:var(--surface2);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
 .hero{padding:28px 0 8px}
 .tag{color:var(--accent2);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
@@ -92,26 +96,27 @@ details p{margin-top:10px;color:var(--muted)}
 (() => {
 'use strict';
 
-// Canciones de ejemplo. Los años y los identificadores de vídeo NO están verificados.
+// Canciones de ejemplo, solo si no se puede cargar songs.json (catálogo generado en catalog/).
+// Los años y los identificadores de vídeo NO están verificados.
 const SONGS = [
-  {id:'fJ9rUzIMcZQ', artist:'Queen', title:'Bohemian Rhapsody', year:1975},
-  {id:'xFrGuyw1V8s', artist:'ABBA', title:'Dancing Queen', year:1976},
-  {id:'1k8craCGpgs', artist:'Journey', title:"Don't Stop Believin'", year:1981},
-  {id:'btPJPFnesV4', artist:'Survivor', title:'Eye of the Tiger', year:1982},
-  {id:'Zi_XLOBDo_Y', artist:'Michael Jackson', title:'Billie Jean', year:1983},
-  {id:'OMOGaugKpzs', artist:'The Police', title:'Every Breath You Take', year:1983},
-  {id:'9jK-NcRmVcw', artist:'Europe', title:'The Final Countdown', year:1986},
-  {id:'dQw4w9WgXcQ', artist:'Rick Astley', title:'Never Gonna Give You Up', year:1987},
-  {id:'eH3giaIzONA', artist:'Whitney Houston', title:'I Wanna Dance with Somebody', year:1987},
-  {id:'hTWKbfoikeg', artist:'Nirvana', title:'Smells Like Teen Spirit', year:1991},
-  {id:'bx1Bh8ZvH84', artist:'Oasis', title:'Wonderwall', year:1995},
-  {id:'rYEDA3JcQqw', artist:'Adele', title:'Rolling in the Deep', year:2010},
-  {id:'pRpeEdMmmQ0', artist:'Shakira', title:'Waka Waka (This Time for Africa)', year:2010},
-  {id:'5NV6Rdv1a3I', artist:'Daft Punk', title:'Get Lucky', year:2013},
-  {id:'ZbZSe6N_BXs', artist:'Pharrell Williams', title:'Happy', year:2013},
-  {id:'OPf0YbXqDm0', artist:'Mark Ronson ft. Bruno Mars', title:'Uptown Funk', year:2014},
-  {id:'JGwWNGJdvx8', artist:'Ed Sheeran', title:'Shape of You', year:2017},
-  {id:'kJQP7kiw5Fk', artist:'Luis Fonsi', title:'Despacito', year:2017}
+  {id:'fJ9rUzIMcZQ', artist:'Queen', title:'Bohemian Rhapsody', year:1975, g:['rock'], l:'en'},
+  {id:'xFrGuyw1V8s', artist:'ABBA', title:'Dancing Queen', year:1976, g:['pop','dance'], l:'en'},
+  {id:'1k8craCGpgs', artist:'Journey', title:"Don't Stop Believin'", year:1981, g:['rock'], l:'en'},
+  {id:'btPJPFnesV4', artist:'Survivor', title:'Eye of the Tiger', year:1982, g:['rock'], l:'en'},
+  {id:'Zi_XLOBDo_Y', artist:'Michael Jackson', title:'Billie Jean', year:1983, g:['pop','soul'], l:'en'},
+  {id:'OMOGaugKpzs', artist:'The Police', title:'Every Breath You Take', year:1983, g:['rock'], l:'en'},
+  {id:'9jK-NcRmVcw', artist:'Europe', title:'The Final Countdown', year:1986, g:['rock'], l:'en'},
+  {id:'dQw4w9WgXcQ', artist:'Rick Astley', title:'Never Gonna Give You Up', year:1987, g:['pop'], l:'en'},
+  {id:'eH3giaIzONA', artist:'Whitney Houston', title:'I Wanna Dance with Somebody', year:1987, g:['pop','soul'], l:'en'},
+  {id:'hTWKbfoikeg', artist:'Nirvana', title:'Smells Like Teen Spirit', year:1991, g:['rock','indie'], l:'en'},
+  {id:'bx1Bh8ZvH84', artist:'Oasis', title:'Wonderwall', year:1995, g:['rock','indie'], l:'en'},
+  {id:'rYEDA3JcQqw', artist:'Adele', title:'Rolling in the Deep', year:2010, g:['pop','soul'], l:'en'},
+  {id:'pRpeEdMmmQ0', artist:'Shakira', title:'Waka Waka (This Time for Africa)', year:2010, g:['pop','latino'], l:'en'},
+  {id:'5NV6Rdv1a3I', artist:'Daft Punk', title:'Get Lucky', year:2013, g:['dance'], l:'en'},
+  {id:'ZbZSe6N_BXs', artist:'Pharrell Williams', title:'Happy', year:2013, g:['pop','soul'], l:'en'},
+  {id:'OPf0YbXqDm0', artist:'Mark Ronson ft. Bruno Mars', title:'Uptown Funk', year:2014, g:['pop','soul'], l:'en'},
+  {id:'JGwWNGJdvx8', artist:'Ed Sheeran', title:'Shape of You', year:2017, g:['pop'], l:'en'},
+  {id:'kJQP7kiw5Fk', artist:'Luis Fonsi', title:'Despacito', year:2017, g:['latino'], l:'es'}
 ];
 
 // ---------- idiomas ----------
@@ -149,7 +154,12 @@ const I18N = {
     ytErr2: 'El identificador del vídeo no es válido.', ytErr5: 'El reproductor ha tenido un error.',
     ytErr100: 'El vídeo no existe o es privado.', ytErr101: 'El titular de los derechos no permite insertar este vídeo.',
     ytErr153: 'Falta la dirección de origen de la app. Abre la página desde una dirección https.', ytErrN: 'Error {n}',
-    simBadge: 'Reproductor simulado', simNote: 'Aquí iría el reproductor de YouTube. El anfitrión vería el vídeo y su título.'
+    simBadge: 'Reproductor simulado', simNote: 'Aquí iría el reproductor de YouTube. El anfitrión vería el vídeo y su título.',
+    songsLabel: 'Canciones', decades: 'Décadas', genres: 'Géneros', songLangs: 'Idioma de las canciones', allF: 'Todas', allM: 'Todos',
+    songCount: '{n} canciones con estos filtros', tooFew: 'Muy pocas canciones con estos filtros (mínimo {m}). Quita alguno.',
+    footerCatalog: 'Catálogo generado automáticamente con datos abiertos: algún año o vídeo puede estar mal.',
+    g_pop: 'Pop', g_rock: 'Rock', g_hiphop: 'Hip hop y R&B', g_dance: 'Dance y electrónica', g_latino: 'Latino', g_soul: 'Soul, funk y disco', g_indie: 'Indie y alternativo',
+    l_es: 'Español', l_en: 'Inglés', l_pt: 'Portugués', l_otro: 'Otros'
   },
   en: {
     docTitle: 'Guess the Song · prototype',
@@ -183,7 +193,12 @@ const I18N = {
     ytErr2: 'The video ID is not valid.', ytErr5: 'The player had an error.',
     ytErr100: 'The video does not exist or is private.', ytErr101: 'The rights holder does not allow this video to be embedded.',
     ytErr153: "The app's origin address is missing. Open the page from an https address.", ytErrN: 'Error {n}',
-    simBadge: 'Simulated player', simNote: 'The YouTube player would go here. The host would see the video and its title.'
+    simBadge: 'Simulated player', simNote: 'The YouTube player would go here. The host would see the video and its title.',
+    songsLabel: 'Songs', decades: 'Decades', genres: 'Genres', songLangs: 'Song language', allF: 'All', allM: 'All',
+    songCount: '{n} songs with these filters', tooFew: 'Too few songs with these filters (minimum {m}). Remove one.',
+    footerCatalog: 'Catalog built automatically from open data: a year or video may be wrong.',
+    g_pop: 'Pop', g_rock: 'Rock', g_hiphop: 'Hip hop & R&B', g_dance: 'Dance & electronic', g_latino: 'Latin', g_soul: 'Soul, funk & disco', g_indie: 'Indie & alternative',
+    l_es: 'Spanish', l_en: 'English', l_pt: 'Portuguese', l_otro: 'Other'
   }
 };
 const LANGS = [['es', 'ES'], ['en', 'EN']];
@@ -202,7 +217,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.10';
+const VERSION = '0.11';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -217,11 +232,43 @@ const S = {
   timer: 30,
   player: EMBEDDED ? 'sim' : 'yt',
   broken: [],
+  f: {dec: [], gen: [], lang: []},   // filtros del catálogo; vacío = todo
   game: null,
   quitArm: 0
 };
 
 const TIMER_OPTIONS = [15, 30, 45, 60, 0]; // segundos; 0 = sin límite
+
+// ---------- catálogo y filtros ----------
+const FILTERS = {
+  dec: [1960, 1970, 1980, 1990, 2000, 2010, 2020],
+  gen: ['pop', 'rock', 'hiphop', 'dance', 'latino', 'soul', 'indie'],
+  lang: ['es', 'en', 'pt', 'otro']
+};
+const MIN_SONGS = 30;   // por debajo de esto no se puede empezar (rondas + canciones cambiadas)
+let CATALOG = SONGS, CATALOG_JSON = false;
+const decadeOf = y => Math.max(1960, Math.min(2020, Math.floor(y / 10) * 10));
+const hasF = {dec: (s, v) => decadeOf(s.year) === v, gen: (s, v) => (s.g || []).includes(v), lang: (s, v) => s.l === v};
+function matches(s, f, skip) {
+  return Object.keys(FILTERS).every(k => k === skip || !f[k].length || f[k].some(v => hasF[k](s, v)));
+}
+function filtered() { return CATALOG.filter(s => !S.broken.includes(s.id) && matches(s, S.f)); }
+function minSongs() { return Math.max(1, Math.min(MIN_SONGS, CATALOG.filter(s => !S.broken.includes(s.id)).length)); }
+function cleanFilters(f) {
+  const out = {};
+  Object.keys(FILTERS).forEach(k => { out[k] = (f && Array.isArray(f[k]) ? f[k] : []).filter(v => FILTERS[k].includes(v)); });
+  return out;
+}
+function loadCatalog() {
+  if (!window.fetch) return;
+  fetch('songs.json', {cache: 'no-cache'}).then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => {
+    const list = (d && d.songs || []).filter(x => x && /^[\w-]{11}$/.test(x.id) && x.a && x.t && x.y)
+      .map(x => ({id: x.id, artist: String(x.a), title: String(x.t), year: Number(x.y), g: Array.isArray(x.g) ? x.g : [], l: x.l || ''}));
+    if (list.length < MIN_SONGS) return;
+    CATALOG = list; CATALOG_JSON = true;
+    if (S.screen === 'home' || S.screen === 'setup') render();
+  }).catch(() => {});   // sin songs.json (o abierto como archivo) se juega con las canciones de ejemplo
+}
 
 // ---------- almacenamiento ligero ----------
 function load() {
@@ -234,11 +281,12 @@ function load() {
     if ([5, 10, 15].includes(d.rounds)) S.rounds = d.rounds;
     if (TIMER_OPTIONS.includes(d.timer)) S.timer = d.timer;
     if (Array.isArray(d.broken)) S.broken = d.broken.map(String);
+    S.f = cleanFilters(d.f);
   } catch (e) {}
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({names: S.names, rounds: S.rounds, timer: S.timer, broken: S.broken, lang: LANG}));
+    localStorage.setItem(KEY, JSON.stringify({names: S.names, rounds: S.rounds, timer: S.timer, broken: S.broken, f: S.f, lang: LANG}));
   } catch (e) {}
 }
 
@@ -447,7 +495,7 @@ function viewHome() {
     <p>${t('how2')}</p>
     <p>${t('how3')}</p>
   </details>
-  <p class="muted">${t('footerProto')}</p>`;
+  <p class="muted">${t(CATALOG_JSON ? 'footerCatalog' : 'footerProto')}</p>`;
 }
 
 function viewSetup() {
@@ -464,9 +512,26 @@ function viewSetup() {
   <div class="chips">${[5, 10, 15].map(r => chip('rounds', r, S.rounds, r)).join('')}</div>
   <h2>${t('timerLabel')}</h2>
   <div class="chips">${TIMER_OPTIONS.map(x => chip('timer', x, S.timer, x ? t('secShort', {n: x}) : t('noLimit'))).join('')}</div>
+  ${viewFilters()}
   <p class="muted">${t('scoreRule')}</p>
   ${S.broken.length ? `<p class="muted">${t('discarded', {n: S.broken.length})} <button class="small ghost" data-a="resetbroken">${t('reset')}</button></p>` : ''}
-  <button class="primary" data-a="start">${t('start')}</button>`;
+  <button class="primary" data-a="start" ${filtered().length < minSongs() ? 'disabled' : ''}>${t('start')}</button>`;
+}
+function viewFilters() {
+  const label = {dec: v => (v >= 2000 ? v : String(v).slice(2)) + 's', gen: v => t('g_' + v), lang: v => t('l_' + v)};
+  const group = (k, title, all) => {
+    const base = CATALOG.filter(s => !S.broken.includes(s.id) && matches(s, S.f, k));
+    const chips = FILTERS[k].map(v => {
+      const n = base.filter(s => hasF[k](s, v)).length, on = S.f[k].includes(v);
+      return `<button class="chip" data-a="filt" data-k="${k}" data-v="${v}" aria-pressed="${on}" ${!n && !on ? 'disabled' : ''}>${label[k](v)}<small>${n}</small></button>`;
+    }).join('');
+    return `<h3>${title}</h3><div class="chips" role="group" aria-label="${title}">
+      <button class="chip" data-a="fall" data-k="${k}" aria-pressed="${!S.f[k].length}">${all}</button>${chips}</div>`;
+  };
+  const n = filtered().length, few = n < minSongs();
+  return `<h2>${t('songsLabel')}</h2>
+  <div class="stack filters">${group('dec', t('decades'), t('allF'))}${group('gen', t('genres'), t('allM'))}${group('lang', t('songLangs'), t('allM'))}
+  <p id="songcount" class="${few ? 'warn' : 'badge'}" role="status">${few ? t('tooFew', {m: minSongs()}) : t('songCount', {n})}</p></div>`;
 }
 
 // Estructura fija de la pantalla de ronda: se construye una vez por partida para no perder el reproductor.
@@ -629,8 +694,8 @@ function startGame() {
   const names = S.names.map((n, i) => n.trim() || t('playerPh', {n: i + 1}));
   S.names = names.slice();
   save();
-  const pool = SONGS.filter(s => !S.broken.includes(s.id));
-  S.game = {names, order: shuffle(pool.length >= 3 ? pool : SONGS), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], playing: false, lastGain: null, lastHost: 0, lastSong: null};
+  const pool = filtered();
+  S.game = {names, order: shuffle(pool.length >= 3 ? pool : CATALOG), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], playing: false, lastGain: null, lastHost: 0, lastSong: null};
   initPicks();
   teardownRound();
   S.screen = 'handoff';
@@ -693,6 +758,13 @@ function onClick(e) {
     case 'rounds': S.rounds = Number(v); save(); render(); break;
     case 'timer': S.timer = Number(v); save(); render(); break;
     case 'resetbroken': S.broken = []; save(); render(); break;
+    case 'filt': {
+      const k = b.dataset.k, val = k === 'dec' ? Number(v) : v, f = S.f[k];
+      S.f[k] = f.includes(val) ? f.filter(x => x !== val) : f.concat(val);
+      if (S.f[k].length === FILTERS[k].length) S.f[k] = [];   // marcar todas = sin filtro
+      save(); render(); break;
+    }
+    case 'fall': S.f[b.dataset.k] = []; save(); render(); break;
     case 'start': startGame(); break;
     case 'toggle': togglePlay(); break;
     case 'skip': changeSong(false); break;
@@ -727,6 +799,7 @@ if (isDefaultNames(S.names)) S.names = DEFAULT_NAMES[LANG].slice();
 applyLang();
 if (S.player === 'yt') loadYT().catch(() => {});   // adelanta la descarga de la API de YouTube
 render();
+loadCatalog();
 })();
 </script>
 </body>

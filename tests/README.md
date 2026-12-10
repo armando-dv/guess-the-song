@@ -3,3 +3,4 @@ Necesitan Python y Playwright (`pip install playwright && playwright install chr
 Ejecutar desde la raíz del repositorio, una a una: `python3 tests/test_timer.py`, etc.
 `test_catalog.py` no necesita Playwright: prueba el generador del catálogo sin red.
 Las capturas de pantalla se guardan en /tmp. `test_repo.py` comprueba también la versión (VERSION) del juego.
+`test_filters.py` sirve la página con un servidor local para probar los filtros con un songs.json de prueba.
