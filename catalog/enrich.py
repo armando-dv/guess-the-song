@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(HERE, "cache")
 MB = "https://musicbrainz.org/ws/2"
 last_mb = [0.0]
+stats = Counter()
+consec_err = [0]
 
 
 def http_json(url, retries=4, mb=False):
@@ -38,8 +40,10 @@ def http_json(url, retries=4, mb=False):
             if e.code in (503, 429, 502, 504) and i < retries - 1:
                 time.sleep(3 * (i + 1))
                 continue
+            print(f"  HTTP {e.code} en {url[:90]}", flush=True)
             return e.code, None
-        except Exception:
+        except Exception as ex:
+            print(f"  fallo de red ({ex.__class__.__name__}) en {url[:90]}", flush=True)
             if i < retries - 1:
                 time.sleep(3 * (i + 1))
                 continue
@@ -97,7 +101,12 @@ def lookup_recording(cache, artist, title):
     q = f'recording:"{esc(title)}" AND artist:"{esc(artist)}"'
     code, data = http_json(f"{MB}/recording?query={urllib.parse.quote(q)}&fmt=json&limit=10", mb=True)
     if code != 200 or data is None:
+        consec_err[0] += 1
+        stats["mb_errores"] += 1
+        if consec_err[0] >= 15:
+            raise SystemExit("MusicBrainz falla 15 veces seguidas: se aborta (se guarda lo hecho)")
         return dict(status="error_red")  # no se guarda en caché
+    consec_err[0] = 0
     res = pick_recording(artist, title, data.get("recordings", []))
     cache[key] = res
     return res
@@ -158,10 +167,15 @@ def main():
     rec_cache, art_cache = load("mb_recordings.json"), load("mb_artists.json")
     gen_cache, lab_cache = load("wd_genres.json"), load("wd_labels.json")
 
+    t0 = time.time()
     for n, r in enumerate(rows, 1):
-        r.update(lookup_recording(rec_cache, r["artist"], r["title"]))
+        try:
+            r.update(lookup_recording(rec_cache, r["artist"], r["title"]))
+        except SystemExit:
+            save("mb_recordings.json", rec_cache)
+            raise
         if n % 50 == 0:
-            print(f"año {n}/{len(rows)}", flush=True)
+            print(f"año {n}/{len(rows)} ({int(time.time()-t0)} s, errores MB: {stats['mb_errores']})", flush=True)
             save("mb_recordings.json", rec_cache)
     save("mb_recordings.json", rec_cache)
 
