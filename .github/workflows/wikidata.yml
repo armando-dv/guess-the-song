@@ -1,0 +1,44 @@
+name: Medir Wikidata
+
+# Solo a mano (pestaña Actions > Run workflow). Unos minutos: consulta Wikidata por periodos y mide
+# si sirve como base del catálogo. Escribe catalog/wikidata/songs_wd.csv y catalog/wikidata/medicion.md.
+on:
+  workflow_dispatch:
+    inputs:
+      min_links:
+        description: "Mínimo de artículos de Wikipedia por canción"
+        default: "4"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalogo
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Consultar Wikidata
+        working-directory: catalog
+        env:
+          MIN_LINKS: ${{ github.event.inputs.min_links }}
+        run: python3 wikidata_fetch.py wikidata
+      - name: Medir
+        if: always()
+        working-directory: catalog
+        run: if [ -f wikidata/songs_wd.csv ]; then python3 wikidata_measure.py wikidata/songs_wd.csv > wikidata/medicion.md; cat wikidata/medicion.md; fi
+      - name: Guardar resultados en el repositorio
+        if: always()
+        run: |
+          git config user.name "catalog-bot"
+          git config user.email "catalog-bot@users.noreply.github.com"
+          git add catalog/wikidata || true
+          git commit -m "Wikidata: medición automática" || echo "sin cambios"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -141,3 +141,35 @@ caidos = list(csv.DictReader(open(os.path.join(tmp, "out", "caidos.csv"), encodi
 assert [c["yt_id"] for c in caidos] == ["bbbbbbbbbbb"] and caidos[0]["motivo"] == "no_existe"
 assert "HTTP 500" in open(os.path.join(tmp, "out", "enlaces.md"), encoding="utf-8").read()
 print("LINKS OK")
+
+# medición de Wikidata (sin red): consulta simulada y medición sobre su resultado
+import wikidata_fetch, wikidata_measure, io, contextlib  # noqa: E401,E402
+lit = lambda v: {"value": str(v)}
+calls = []
+
+
+def fake_run(q, retries=4):
+    calls.append(q)
+    if '"1980-01-01"' in q and '"1985-01-01"' in q:
+        return None   # demasiado pesada: se parte
+    if '"1982-01-01"' in q and '"1985-01-01"' in q:
+        return [{"song": lit("http://www.wikidata.org/entity/Q2"), "title": lit("Billie Jean"),
+                 "performers": lit("Michael Jackson"), "year": lit(1983), "sitelinks": lit(40),
+                 "yt_ids": lit("Zi_XLOBDo_Y"), "genres": lit("pop music|funk"), "langs": lit("English"),
+                 "countries": lit(""), "mb_rg": lit("rg1")}]
+    return []
+
+
+wikidata_fetch.run = fake_run
+wikidata_fetch.time.sleep = lambda s: None
+sys.argv = ["wikidata_fetch.py", os.path.join(tmp, "wd")]
+wikidata_fetch.main()
+assert any('"1980-01-01"' in q and '"1982-01-01"' in q for q in calls), "debe partir el periodo"
+wdrows = list(csv.DictReader(open(os.path.join(tmp, "wd", "songs_wd.csv"), encoding="utf-8")))
+assert [(r["qid"], r["year"]) for r in wdrows] == [("Q2", "1983")]
+sys.argv = ["wikidata_measure.py", os.path.join(tmp, "wd", "songs_wd.csv")]
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    wikidata_measure.main()
+assert "| 1980s | 1 |" in buf.getvalue() and "exacto 1" in buf.getvalue(), buf.getvalue()[:800]
+print("WIKIDATA OK")
