@@ -30,7 +30,7 @@ SELECT ?song (SAMPLE(?t) AS ?title) (GROUP_CONCAT(DISTINCT ?pl; separator="|") A
   (GROUP_CONCAT(DISTINCT ?ll; separator="|") AS ?langs) (GROUP_CONCAT(DISTINCT ?cl; separator="|") AS ?countries)
   (SAMPLE(?rg) AS ?mb_rg)
 WHERE {
-  VALUES ?type { wd:Q134556 wd:Q7366 }
+  VALUES ?type { wd:Q134556 wd:Q7366 wd:Q105543609 }   # single, canción, obra musical (los grandes clásicos)
   ?song wdt:P31 ?type ; wdt:P577 ?date ; wikibase:sitelinks ?links .
   FILTER(?links >= %(links)d)
   FILTER(?date >= "%(a)d-01-01"^^xsd:dateTime && ?date < "%(b)d-01-01"^^xsd:dateTime)
