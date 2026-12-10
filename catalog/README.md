@@ -13,6 +13,10 @@ No necesita IA, claves ni cuentas. Todo se puede repetir con GitHub Actions.
 2. `enrich.py` (Actions): añade el año (MusicBrainz, primera publicación de la grabación), el género
    (Wikidata → 7 familias), el país del artista y el idioma (Wikidata + palabras del título), y comprueba
    que el vídeo se pueda incrustar (YouTube oEmbed). Escribe `out/catalog.csv` y `out/report.md`.
+   Trabaja por fases (grabaciones, artistas, Wikidata, primer single, oEmbed) con un presupuesto de
+   230 minutos; lo que no le dé tiempo lo hace la siguiente ejecución, porque todo queda en `cache/`.
+   El año sale de la grabación más antigua y, para canciones anteriores a 2005 o dudosas, del primer
+   single si es anterior (la búsqueda de grabaciones solo trae 15 y en las antiguas suelen ser recopilatorios).
 3. `build_songs.py` (Actions, sin red): aplica los filtros automáticos y escribe `songs.json` en la raíz
    (lo que carga el juego) y `out/dudas.csv` (lo único que hay que revisar a mano).
    Las correcciones a mano van en `overrides.csv` (yt_id, accion = incluir/excluir, year, genres, lang, nota).

@@ -87,6 +87,10 @@ def fake_http(url, retries=4, mb=False):
     if "props=labels" in url:
         return 200, {"entities": {"Q11": {"labels": {"en": {"value": "pop rock"}}},
                                   "Q29": {"labels": {"en": {"value": "Spain"}}}}}
+    if "/release-group?" in url:
+        rg = lambda y, st=(): {"score": 100, "title": "Cancion Uno", "primary-type": "Single", "secondary-types": list(st),
+                               "first-release-date": f"{y}-01-01", "artist-credit": [{"name": "Band", "artist": {"name": "Band"}}]}
+        return 200, {"release-groups": [rg(1983), rg(1979, ["Live"]), dict(rg(1970), title="Otra")]}
     if "oembed" in url:
         return 200, {"author_name": "BandVEVO"}
     raise AssertionError(url)
@@ -105,8 +109,23 @@ enrich.main()
 out = list(csv.DictReader(open(os.path.join(tmp, "out", "catalog.csv"), encoding="utf-8")))
 r = out[0]
 assert (r["year"], r["genres"], r["country"], r["lang"], r["embed"], r["tier"]) == \
-    ("1984", "pop|rock", "Spain", "es", "ok", "0"), r
+    ("1983", "pop|rock", "Spain", "es", "ok", "0"), r
+assert r["status"] == "ok"
 assert json.load(open(os.path.join(tmp, "cache", "wd_countries.json"))) == {"Q1": ["Q29"]}
+# segunda ejecución: todo sale de la caché (ninguna petición de red)
+enrich.http_json = lambda *a, **k: (_ for _ in ()).throw(AssertionError("sin red"))
+enrich.main()
+assert json.load(open(os.path.join(tmp, "cache", "yt_oembed.json"))) == {"abcdefghijk": ["ok", "BandVEVO"]}
+
+# regla del año con el primer single
+P = enrich.pick_year
+recs = [dict(y=2000, n=2, d="", aid="x", rt=[]), dict(y=2002, n=1, d="", aid="x", rt=[])]
+assert P(recs, [dict(y=1983, st=[])])["year"] == 1983 and P(recs, [dict(y=1983, st=[])])["status"] == "ok"
+assert P(recs, [dict(y=1979, st=["Live"])])["year"] == 2000                   # directo: no cuenta
+assert P(recs, [dict(y=2001, st=[])])["status"] == "ok"                       # confirma (±1)
+assert P(recs, [dict(y=2010, st=[])])["year"] == 2000                         # single posterior: manda la grabación
+assert P([], [dict(y=1990, st=[])]) ["status"] == "media"                     # solo single
+assert P([], [])["status"] == "sin_coincidencia"
 print("ENRICH OK")
 
 # check_links.py con la red simulada: un vídeo bien, uno caído y uno con error temporal

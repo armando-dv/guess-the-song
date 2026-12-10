@@ -111,10 +111,32 @@ def match_candidates(artist, title, recs):
     return out
 
 
-def pick_year(cands):
-    """Del conjunto de candidatos elige el año de la primera publicación comercial de la canción.
-    Se ignoran versiones en directo, remezclas, etc. y las grabaciones con una sola publicación
-    si hay otras mejor respaldadas. Se queda con el año más antiguo del resto."""
+BAD_RG = {"Live", "Remix", "Compilation", "DJ-mix", "Mixtape/Street", "Interview", "Demo"}
+
+
+def pick_year(cands, singles=None):
+    """Año de la primera publicación comercial de la grabación (decisión del 10-12-2026).
+    1) Grabaciones (MusicBrainz): se ignoran directos, remezclas, etc. y las de una sola publicación
+       si hay otras mejor respaldadas; se toma el año más antiguo del resto.
+    2) Primer single (grupos de publicación de tipo single, sin directos, remezclas ni recopilatorios):
+       la búsqueda de grabaciones solo trae 15 y en las canciones antiguas la original suele quedar fuera
+       (solo salen recopilatorios); si el single es anterior, manda el single."""
+    base = _pick_recordings(cands)
+    good = [x["y"] for x in (singles or []) if not set(x.get("st", [])) & BAD_RG]
+    if not good:
+        return base
+    sy = min(good)
+    if "year" not in base:
+        return dict(status="media", year=sy, years=[sy], artist_mbid=None, single=sy)
+    base["single"] = sy
+    if sy < base["year"]:
+        base.update(year=sy, status="ok", years=sorted(set(base["years"]) | {sy}))
+    elif sy - base["year"] <= 1:
+        base["status"] = "ok"
+    return base
+
+
+def _pick_recordings(cands):
     if not cands:
         return dict(status="sin_coincidencia")
     good = [c for c in cands if not any(b in c["d"].lower() for b in BAD_DIS)] or cands
@@ -145,6 +167,46 @@ def lookup_recording(cache, artist, title):
     consec_err[0] = 0
     cache[key] = match_candidates(artist, title, data.get("recordings", []))
     return cache[key]
+
+
+def match_singles(artist, title, rgs):
+    """Grupos de publicación de tipo single que coinciden en título y artista (datos compactos)."""
+    na = norm(artist)
+    titles = {norm(title), norm(clean_title(title))}
+    out = []
+    for g in rgs:
+        if g.get("score", 0) < 85 or g.get("primary-type") != "Single":
+            continue
+        if norm(g.get("title", "")) not in titles and norm(clean_title(g.get("title", ""))) not in titles:
+            continue
+        credits = [c for c in g.get("artist-credit", []) if isinstance(c, dict)]
+        names = {norm(c.get("name", "")) for c in credits} | {norm(c.get("artist", {}).get("name", "")) for c in credits}
+        names.discard("")
+        if na not in names and not any(na in n or n in na for n in names):
+            continue
+        fr = g.get("first-release-date", "")
+        if fr[:4].isdigit() and int(fr[:4]) >= 1900:
+            out.append(dict(y=int(fr[:4]), st=g.get("secondary-types", [])))
+    return out
+
+
+def lookup_single(cache, artist, title):
+    key = f"{norm(artist)}|{norm(title)}"
+    if key in cache:
+        return cache[key]
+    q = f'releasegroup:"{esc(clean_title(title) or title)}" AND artist:"{esc(artist)}" AND primarytype:single'
+    code, data = http_json(f"{MB}/release-group?query={urllib.parse.quote(q)}&fmt=json&limit=25", mb=True)
+    if code != 200 or data is None:
+        stats["mb_errores"] += 1
+        return None
+    cache[key] = match_singles(artist, title, data.get("release-groups", []))
+    return cache[key]
+
+
+def needs_single(r):
+    """El primer single solo se busca donde la búsqueda de grabaciones falla más: años anteriores a 2005,
+    confianza media o sin coincidencia."""
+    return r.get("status") in ("media", "sin_coincidencia") or (r.get("year") or 9999) < 2005
 
 
 def lookup_wikidata_qid(cache, mbid):
@@ -212,9 +274,12 @@ def main():
     rec_cache, art_cache = load("mb_recordings.json"), load("mb_artists.json")
     gen_cache, lab_cache = load("wd_genres.json"), load("wd_labels.json")
     cty_cache = load("wd_countries.json")
+    sgl_cache, emb_cache = load("mb_singles.json"), load("yt_oembed.json")
 
+    # El trabajo se reparte en fases por prioridad y todas paran al agotar el presupuesto; lo que falte
+    # lo hace la siguiente ejecución (la caché continúa). Se deja margen para oEmbed y guardar.
     t0 = time.time()
-    budget = float(os.environ.get("BUDGET_MIN", "270")) * 60
+    budget = float(os.environ.get("BUDGET_MIN", "230")) * 60
     for n, r in enumerate(rows, 1):
         key = f"{norm(r['artist'])}|{norm(r['title'])}"
         if key not in rec_cache and time.time() - t0 < budget:
@@ -223,7 +288,8 @@ def main():
             except SystemExit:
                 save("mb_recordings.json", rec_cache)
                 raise
-        r.update(pick_year(rec_cache[key]) if key in rec_cache else dict(status="pendiente"))
+        r["_key"] = key
+        r.update(_pick_recordings(rec_cache[key]) if key in rec_cache else dict(status="pendiente"))
         if n % 50 == 0:
             print(f"año {n}/{len(rows)} ({int(time.time()-t0)} s, errores MB: {stats['mb_errores']})", flush=True)
             save("mb_recordings.json", rec_cache)
@@ -243,6 +309,20 @@ def main():
     save("wd_countries.json", cty_cache)
     save("wd_labels.json", lab_cache)
 
+    todo = [r for r in rows if r["status"] != "pendiente" and needs_single(r)]
+    for n, r in enumerate(todo, 1):
+        if r["_key"] not in sgl_cache and time.time() - t0 < budget:
+            lookup_single(sgl_cache, r["artist"], r["title"])
+        if n % 50 == 0:
+            print(f"singles {n}/{len(todo)} ({int(time.time()-t0)} s)", flush=True)
+            save("mb_singles.json", sgl_cache)
+    save("mb_singles.json", sgl_cache)
+    for r in rows:
+        if r["status"] != "pendiente":
+            mbid = r.get("artist_mbid")
+            r.update(pick_year(rec_cache[r["_key"]], sgl_cache.get(r["_key"])))
+            r["artist_mbid"] = r.get("artist_mbid") or mbid
+
     for n, r in enumerate(rows, 1):
         q = art_cache.get(r.get("artist_mbid") or "")
         q = q if q != "error" else None
@@ -252,10 +332,15 @@ def main():
         r["excluir"] = "si" if is_excluded(labels) else ""
         r["country"] = ";".join(lab_cache.get(c, "") for c in cty_cache.get(q, [])) if q else ""
         r["lang"] = song_lang(r["title"], [c for c in r["country"].split(";") if c], r["genres"].split("|"))
-        code, author = oembed(r["yt_id"])
-        r["embed"] = {200: "ok", 401: "no_incrustable", 404: "no_existe"}.get(code, f"http_{code}")
-        r["oembed_author"] = author
-        time.sleep(0.15)
+        # oEmbed se consulta una vez por vídeo; después lo vigila el comprobador semanal (check_links.py)
+        if r["yt_id"] not in emb_cache or not emb_cache[r["yt_id"]][0] == "ok":
+            code, author = oembed(r["yt_id"])
+            if code:  # 0 = fallo de red: se reintenta en la siguiente ejecución
+                emb_cache[r["yt_id"]] = [{200: "ok", 401: "no_incrustable", 403: "no_incrustable",
+                                          404: "no_existe"}.get(code, f"http_{code}"), author]
+            time.sleep(0.15)
+        r["embed"], r["oembed_author"] = emb_cache.get(r["yt_id"], ["sin_comprobar", ""])
+    save("yt_oembed.json", emb_cache)
 
     cols = ["artist", "title", "year", "status", "years", "genres", "wd_genres", "yt_id", "channel", "kind",
             "embed", "oembed_author", "excluir", "lang", "country", "tier", "album"]
@@ -280,7 +365,8 @@ def report(rows, out_dir):
          f"- Estado del año: {dict(st)}",
          f"- Con año: {len(ok)} ({100*len(ok)//max(n,1)} %); confianza alta: {st['ok']} ({100*st['ok']//max(n,1)} %)",
          f"- Con género (de las que tienen año): {len(withg)} ({100*len(withg)//max(len(ok),1)} %)",
-         f"- oEmbed: {dict(emb)}", "",
+         f"- oEmbed: {dict(emb)}",
+         f"- Año tomado del primer single: {sum(1 for r in ok if r.get('single') == r['year'])}", "",
          f"- Por década: {dict(sorted(dec.items()))}",
          f"- Por familia de género: {dict(fam)}",
          f"- Por idioma: {dict(Counter(r.get('lang') or '?' for r in ok))}",
