@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 
-from common import UA, norm, clean_title, families_from_labels
+from common import UA, norm, clean_title, families_from_labels, is_excluded
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(HERE, "cache")
@@ -66,32 +66,54 @@ def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def pick_recording(artist, title, recs):
-    """Elige la grabación canónica entre los resultados de MusicBrainz. Devuelve dict con año y estado."""
-    na, nt = norm(artist), norm(title)
-    cands = []
+BAD_DIS = ("live", "remix", "demo", "karaoke", "acoustic", "cover", "instrumental", "unplugged", "session",
+           "rehearsal", "alternate", "alternative", "a cappella", "tribute", "medley", "radio")
+
+
+def match_candidates(artist, title, recs):
+    """Se queda con las grabaciones de MusicBrainz que coinciden en título y artista (datos compactos)."""
+    na = norm(artist)
+    titles = {norm(title), norm(clean_title(title))}
+    out = []
     for r in recs:
-        if r.get("score", 0) < 90 or norm(r.get("title", "")) != nt:
+        if r.get("score", 0) < 85:
             continue
-        credits = [c.get("artist", {}) for c in r.get("artist-credit", []) if isinstance(c, dict)]
-        names = {norm(c.get("name", "")) for c in credits} | {norm("".join(c.get("name", "") + c.get("joinphrase", "") for c in r.get("artist-credit", [])))}
-        if na not in names and not any(na in n or n in na for n in names if n):
+        mt = r.get("title", "")
+        if norm(mt) not in titles and norm(clean_title(mt)) not in titles:
+            continue
+        credits = [c for c in r.get("artist-credit", []) if isinstance(c, dict)]
+        names = {norm(c.get("name", "")) for c in credits} | {norm(c.get("artist", {}).get("name", "")) for c in credits}
+        names.discard("")
+        if na not in names and not any(na in n or n in na for n in names):
             continue
         fr = r.get("first-release-date", "")
         if not fr[:4].isdigit() or int(fr[:4]) < 1900:
             continue
-        mbid = next((c.get("id") for c in credits if norm(c.get("name", "")) == na), credits[0].get("id") if credits else None)
-        cands.append(dict(year=int(fr[:4]), n=len(r.get("releases", [])), dis=r.get("disambiguation", ""), artist_mbid=mbid))
+        rels = r.get("releases", [])
+        aid = next((c.get("artist", {}).get("id") for c in credits if norm(c.get("name", "")) == na), None) \
+            or (credits[0].get("artist", {}).get("id") if credits else None)
+        out.append(dict(y=int(fr[:4]), n=len(rels), d=r.get("disambiguation", ""), aid=aid,
+                        rt=[x.get("title", "") for x in rels[:6]]))
+    return out
+
+
+def pick_year(cands):
+    """Del conjunto de candidatos elige el año de la primera publicación comercial de la canción.
+    Se ignoran versiones en directo, remezclas, etc. y las grabaciones con una sola publicación
+    si hay otras mejor respaldadas. Se queda con el año más antiguo del resto."""
     if not cands:
         return dict(status="sin_coincidencia")
-    clean = [c for c in cands if not c["dis"]] or cands
-    canon = max(clean, key=lambda c: (c["n"], -c["year"]))
-    years = sorted({c["year"] for c in clean})
-    status = "ok" if years[-1] - years[0] <= 1 else "conflicto"
-    out = dict(status=status, year=canon["year"], artist_mbid=canon["artist_mbid"])
-    if status == "conflicto":
-        out["years"] = years
-    return out
+    good = [c for c in cands if not any(b in c["d"].lower() for b in BAD_DIS)] or cands
+    solid = [c for c in good if c["n"] >= 2] or good
+    first = min(solid, key=lambda c: (c["y"], -c["n"]))
+    near = [c for c in solid if abs(c["y"] - first["y"]) <= 1]
+    status = "ok" if (len(near) >= 2 or first["n"] >= 5) else "media"
+    years = sorted({c["y"] for c in solid})
+    return dict(status=status, year=first["y"], years=years, artist_mbid=first["aid"])
+
+
+def pick_recording(artist, title, recs):  # compatibilidad con las pruebas
+    return pick_year(match_candidates(artist, title, recs))
 
 
 def lookup_recording(cache, artist, title):
@@ -99,17 +121,16 @@ def lookup_recording(cache, artist, title):
     if key in cache:
         return cache[key]
     q = f'recording:"{esc(title)}" AND artist:"{esc(artist)}"'
-    code, data = http_json(f"{MB}/recording?query={urllib.parse.quote(q)}&fmt=json&limit=10", mb=True)
+    code, data = http_json(f"{MB}/recording?query={urllib.parse.quote(q)}&fmt=json&limit=15", mb=True)
     if code != 200 or data is None:
         consec_err[0] += 1
         stats["mb_errores"] += 1
         if consec_err[0] >= 15:
             raise SystemExit("MusicBrainz falla 15 veces seguidas: se aborta (se guarda lo hecho)")
-        return dict(status="error_red")  # no se guarda en caché
+        return None  # no se guarda en caché: la próxima ejecución lo reintenta
     consec_err[0] = 0
-    res = pick_recording(artist, title, data.get("recordings", []))
-    cache[key] = res
-    return res
+    cache[key] = match_candidates(artist, title, data.get("recordings", []))
+    return cache[key]
 
 
 def lookup_wikidata_qid(cache, mbid):
@@ -168,12 +189,16 @@ def main():
     gen_cache, lab_cache = load("wd_genres.json"), load("wd_labels.json")
 
     t0 = time.time()
+    budget = float(os.environ.get("BUDGET_MIN", "270")) * 60
     for n, r in enumerate(rows, 1):
-        try:
-            r.update(lookup_recording(rec_cache, r["artist"], r["title"]))
-        except SystemExit:
-            save("mb_recordings.json", rec_cache)
-            raise
+        key = f"{norm(r['artist'])}|{norm(r['title'])}"
+        if key not in rec_cache and time.time() - t0 < budget:
+            try:
+                lookup_recording(rec_cache, r["artist"], r["title"])
+            except SystemExit:
+                save("mb_recordings.json", rec_cache)
+                raise
+        r.update(pick_year(rec_cache[key]) if key in rec_cache else dict(status="pendiente"))
         if n % 50 == 0:
             print(f"año {n}/{len(rows)} ({int(time.time()-t0)} s, errores MB: {stats['mb_errores']})", flush=True)
             save("mb_recordings.json", rec_cache)
@@ -181,6 +206,8 @@ def main():
 
     mbids = sorted({r.get("artist_mbid") for r in rows if r.get("artist_mbid")})
     for n, m in enumerate(mbids, 1):
+        if m not in art_cache and time.time() - t0 >= budget:
+            continue
         lookup_wikidata_qid(art_cache, m)
         if n % 50 == 0:
             print(f"artistas {n}/{len(mbids)}", flush=True)
@@ -192,16 +219,18 @@ def main():
 
     for n, r in enumerate(rows, 1):
         q = art_cache.get(r.get("artist_mbid") or "")
+        q = q if q != "error" else None
         labels = [lab_cache.get(g, "") for g in gen_cache.get(q, [])] if q else []
         r["wd_genres"] = ";".join(l for l in labels if l)
         r["genres"] = "|".join(families_from_labels(labels))
+        r["excluir"] = "si" if is_excluded(labels) else ""
         code, author = oembed(r["yt_id"])
         r["embed"] = {200: "ok", 401: "no_incrustable", 404: "no_existe"}.get(code, f"http_{code}")
         r["oembed_author"] = author
         time.sleep(0.15)
 
     cols = ["artist", "title", "year", "status", "years", "genres", "wd_genres", "yt_id", "channel", "kind",
-            "embed", "oembed_author", "tier", "album"]
+            "embed", "oembed_author", "excluir", "tier", "album"]
     with open(os.path.join(out_dir, "catalog.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
@@ -214,21 +243,21 @@ def main():
 def report(rows, out_dir):
     n = len(rows)
     st = Counter(r["status"] for r in rows)
-    ok = [r for r in rows if r["status"] in ("ok", "conflicto")]
+    ok = [r for r in rows if r["status"] in ("ok", "media")]
     withg = [r for r in ok if r["genres"]]
     dec = Counter((r["year"] // 10) * 10 for r in ok)
     fam = Counter(g for r in ok for g in r["genres"].split("|") if g)
     emb = Counter(r["embed"] for r in rows)
     L = [f"# Informe del catálogo ({n} canciones)", "",
          f"- Estado del año: {dict(st)}",
-         f"- Con año: {len(ok)} ({100*len(ok)//max(n,1)} %); sin conflicto: {st['ok']} ({100*st['ok']//max(n,1)} %)",
+         f"- Con año: {len(ok)} ({100*len(ok)//max(n,1)} %); confianza alta: {st['ok']} ({100*st['ok']//max(n,1)} %)",
          f"- Con género (de las que tienen año): {len(withg)} ({100*len(withg)//max(len(ok),1)} %)",
          f"- oEmbed: {dict(emb)}", "",
          f"- Por década: {dict(sorted(dec.items()))}",
          f"- Por familia de género: {dict(fam)}", "", "## Sin coincidencia (hasta 40)"]
     L += [f"- {r['artist']} – {r['title']}" for r in rows if r["status"] == "sin_coincidencia"][:40]
-    L += ["", "## Conflictos de año (hasta 40)"]
-    L += [f"- {r['artist']} – {r['title']}: elegido {r['year']}, candidatos {r['years']}" for r in rows if r["status"] == "conflicto"][:40]
+    L += ["", "## Año con confianza media (hasta 40)"]
+    L += [f"- {r['artist']} – {r['title']}: elegido {r['year']}, candidatos {r['years']}" for r in rows if r["status"] == "media"][:40]
     L += ["", "## Géneros de Wikidata sin traducir a ninguna familia (hasta 40)"]
     L += [f"- {r['artist']}: {r['wd_genres']}" for r in ok if r["wd_genres"] and not r["genres"]][:40]
     open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")

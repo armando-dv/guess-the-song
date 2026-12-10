@@ -40,7 +40,7 @@ def kind_of_channel(ch, artist):
 FAMILIES = ["pop", "rock", "hiphop", "dance", "latino", "soul", "indie"]
 FAMILY_RULES = [
     ("hiphop", ["hip hop", "hip-hop", "rap", "trap", "r&b", "rhythm and blues", "contemporary r&b", "grime"]),
-    ("latino", ["latin", "salsa", "reggaeton", "bachata", "cumbia", "merengue", "tango", "bolero", "flamenco",
+    ("latino", ["pagode", "sertanejo", "forró", "forro", "axé", "mpb", "brazilian", "regional mexican", "banda", "norte", "corrido", "latin", "salsa", "reggaeton", "bachata", "cumbia", "merengue", "tango", "bolero", "flamenco",
                 "mariachi", "ranchera", "bossa", "samba", "vallenato", "tropical", "rock en español", "rumba", "urbano"]),
     ("soul", ["soul", "funk", "disco", "motown", "gospel", "doo-wop", "doo wop"]),
     ("dance", ["house", "techno", "trance", "dance", "electronic", "edm", "eurodance", "electro", "dubstep",
@@ -60,3 +60,13 @@ def families_from_labels(labels):
             if any(k in l for k in kws) and fam not in found:
                 found.append(fam)
     return [f for f in FAMILIES if f in found]
+
+
+# Géneros que dejan fuera de un juego pensado para público de habla hispana e inglesa
+EXCLUDE_KEYWORDS = ["k-pop", "j-pop", "c-pop", "mandopop", "cantopop", "bollywood", "filmi", "indian", "tamil",
+                    "telugu", "punjabi", "bhangra", "hindi", "anime", "enka", "turkish", "arabic", "persian",
+                    "pagode", "sertanejo", "forró", "forro", "axé", "funk carioca", "brazilian"]
+
+
+def is_excluded(labels):
+    return any(k in l.lower() for l in labels for k in EXCLUDE_KEYWORDS)
