@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 
-from common import UA, norm, clean_title, families_from_labels, is_excluded
+from common import UA, norm, clean_title, families_from_labels, is_excluded, song_lang
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(HERE, "cache")
@@ -168,16 +168,24 @@ def wd_entities(ids, props):
     return (data or {}).get("entities", {}) if code == 200 else {}
 
 
-def genres_for_qids(qids, cache, labels_cache):
-    todo = [q for q in qids if q and q not in cache]
+def _ids(claims, prop):
+    return [c["mainsnak"]["datavalue"]["value"]["id"] for c in claims.get(prop, [])
+            if c.get("mainsnak", {}).get("datavalue")]
+
+
+def genres_for_qids(qids, cache, labels_cache, countries):
+    """Géneros (P136) y países (P495 país de origen, P27 nacionalidad) de cada artista en Wikidata."""
+    todo = [q for q in qids if q and (q not in cache or q not in countries)]
     for i in range(0, len(todo), 50):
         batch = todo[i:i + 50]
         ents = wd_entities(batch, "claims")
         for q in batch:
-            claims = ents.get(q, {}).get("claims", {}).get("P136", [])
-            cache[q] = [c["mainsnak"]["datavalue"]["value"]["id"] for c in claims
-                        if c.get("mainsnak", {}).get("datavalue")]
-    need = sorted({g for q in qids if q for g in cache.get(q, []) if g not in labels_cache})
+            if q not in ents:
+                continue  # fallo de red: se reintenta en la siguiente ejecución
+            claims = ents[q].get("claims", {})
+            cache[q] = _ids(claims, "P136")
+            countries[q] = _ids(claims, "P495") + _ids(claims, "P27")
+    need = sorted({g for q in qids if q for g in cache.get(q, []) + countries.get(q, []) if g not in labels_cache})
     for i in range(0, len(need), 50):
         batch = need[i:i + 50]
         ents = wd_entities(batch, "labels")
@@ -203,6 +211,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     rec_cache, art_cache = load("mb_recordings.json"), load("mb_artists.json")
     gen_cache, lab_cache = load("wd_genres.json"), load("wd_labels.json")
+    cty_cache = load("wd_countries.json")
 
     t0 = time.time()
     budget = float(os.environ.get("BUDGET_MIN", "270")) * 60
@@ -229,8 +238,9 @@ def main():
             print(f"artistas {n}/{len(mbids)}", flush=True)
             save("mb_artists.json", art_cache)
     save("mb_artists.json", art_cache)
-    genres_for_qids([art_cache.get(m) for m in mbids], gen_cache, lab_cache)
+    genres_for_qids([art_cache.get(m) for m in mbids], gen_cache, lab_cache, cty_cache)
     save("wd_genres.json", gen_cache)
+    save("wd_countries.json", cty_cache)
     save("wd_labels.json", lab_cache)
 
     for n, r in enumerate(rows, 1):
@@ -240,13 +250,15 @@ def main():
         r["wd_genres"] = ";".join(l for l in labels if l)
         r["genres"] = "|".join(families_from_labels(labels))
         r["excluir"] = "si" if is_excluded(labels) else ""
+        r["country"] = ";".join(lab_cache.get(c, "") for c in cty_cache.get(q, [])) if q else ""
+        r["lang"] = song_lang(r["title"], [c for c in r["country"].split(";") if c], r["genres"].split("|"))
         code, author = oembed(r["yt_id"])
         r["embed"] = {200: "ok", 401: "no_incrustable", 404: "no_existe"}.get(code, f"http_{code}")
         r["oembed_author"] = author
         time.sleep(0.15)
 
     cols = ["artist", "title", "year", "status", "years", "genres", "wd_genres", "yt_id", "channel", "kind",
-            "embed", "oembed_author", "excluir", "tier", "album"]
+            "embed", "oembed_author", "excluir", "lang", "country", "tier", "album"]
     with open(os.path.join(out_dir, "catalog.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
@@ -270,7 +282,9 @@ def report(rows, out_dir):
          f"- Con género (de las que tienen año): {len(withg)} ({100*len(withg)//max(len(ok),1)} %)",
          f"- oEmbed: {dict(emb)}", "",
          f"- Por década: {dict(sorted(dec.items()))}",
-         f"- Por familia de género: {dict(fam)}", "", "## Sin coincidencia (hasta 40)"]
+         f"- Por familia de género: {dict(fam)}",
+         f"- Por idioma: {dict(Counter(r.get('lang') or '?' for r in ok))}",
+         f"- Clásicas añadidas (tier 0) por década: {dict(sorted(Counter((r['year'] // 10) * 10 for r in ok if str(r.get('tier')) == '0').items()))}", "", "## Sin coincidencia (hasta 40)"]
     L += [f"- {r['artist']} – {r['title']}" for r in rows if r["status"] == "sin_coincidencia"][:40]
     L += ["", "## Año con confianza media (hasta 40)"]
     L += [f"- {r['artist']} – {r['title']}: elegido {r['year']}, candidatos {r['years']}" for r in rows if r["status"] == "media"][:40]

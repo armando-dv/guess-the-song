@@ -32,12 +32,16 @@ jobs:
       - name: Generar catálogo
         working-directory: catalog
         run: python3 enrich.py seed.csv out "${{ steps.cfg.outputs.limite }}"
+      - name: Generar songs.json para el juego
+        working-directory: catalog
+        run: python3 build_songs.py out/catalog.csv ../songs.json
       - name: Guardar resultados en el repositorio
         if: always()
         run: |
           git config user.name "catalog-bot"
           git config user.email "catalog-bot@users.noreply.github.com"
           git add catalog/out catalog/cache
+          if [ -f songs.json ]; then git add songs.json; fi
           git commit -m "Catálogo: resultados automáticos" || echo "sin cambios"
           git pull --rebase origin main
           git push origin HEAD:main
