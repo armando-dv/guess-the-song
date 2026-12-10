@@ -51,14 +51,28 @@ def http_json(url, retries=4, mb=False):
     return 0, None
 
 
+TAG = os.environ.get("CACHE_TAG", "")  # p. ej. "casa": cada ejecución escribe su propio fichero de caché
+
+
+def _files(name):
+    stem = name[:-5]
+    if not os.path.isdir(CACHE_DIR):
+        return []
+    return sorted(f for f in os.listdir(CACHE_DIR) if f == name or (f.startswith(stem + ".") and f.endswith(".json")))
+
+
 def load(name):
-    p = os.path.join(CACHE_DIR, name)
-    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    """Junta el fichero de caché principal y los de otras ejecuciones (mb_recordings.casa.json…)."""
+    out = {}
+    for f in _files(name):
+        out.update(json.load(open(os.path.join(CACHE_DIR, f), encoding="utf-8")))
+    return out
 
 
 def save(name, data):
     os.makedirs(CACHE_DIR, exist_ok=True)
-    with open(os.path.join(CACHE_DIR, name), "w", encoding="utf-8") as f:
+    fname = name[:-5] + "." + TAG + ".json" if TAG else name
+    with open(os.path.join(CACHE_DIR, fname), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, sort_keys=True)
 
 
@@ -184,6 +198,8 @@ def main():
     if limit:
         random.Random(42).shuffle(rows)
         rows = rows[:limit]
+    if os.environ.get("REVERSE"):
+        rows.reverse()  # para trabajar desde el otro extremo que otra ejecución en paralelo
     os.makedirs(out_dir, exist_ok=True)
     rec_cache, art_cache = load("mb_recordings.json"), load("mb_artists.json")
     gen_cache, lab_cache = load("wd_genres.json"), load("wd_labels.json")
