@@ -39,7 +39,8 @@ rows = [
 ]
 ov = {"id000000006": {"accion": "incluir"}, "id000000007": {"accion": "excluir"},
       "id000000008": {"year": "1977", "lang": "es"}}
-songs, out = build(rows, ov)
+songs, out = build(rows, ov, {"id000000099"})
+assert build([row(99)], {}, {"id000000099"})[1][0]["motivo"].startswith("vídeo caído")
 ids = [s["id"] for s in songs]
 assert ids == ["id000000009", "id000000008", "id000000001", "id000000006", "id000000011"], ids
 s8 = songs[1]
@@ -107,3 +108,17 @@ assert (r["year"], r["genres"], r["country"], r["lang"], r["embed"], r["tier"]) 
     ("1984", "pop|rock", "Spain", "es", "ok", "0"), r
 assert json.load(open(os.path.join(tmp, "cache", "wd_countries.json"))) == {"Q1": ["Q29"]}
 print("ENRICH OK")
+
+# check_links.py con la red simulada: un vídeo bien, uno caído y uno con error temporal
+import check_links  # noqa: E402
+codes = {"aaaaaaaaaaa": 200, "bbbbbbbbbbb": 404, "ccccccccccc": 500}
+check_links.oembed = lambda vid: (codes[vid], "")
+check_links.time.sleep = lambda s: None
+sj = os.path.join(tmp, "songs.json")
+json.dump({"songs": [{"id": k, "a": "A", "t": k, "y": 1990, "g": [], "l": "en"} for k in codes]}, open(sj, "w"))
+sys.argv = ["check_links.py", sj, os.path.join(tmp, "out")]
+check_links.main()
+caidos = list(csv.DictReader(open(os.path.join(tmp, "out", "caidos.csv"), encoding="utf-8")))
+assert [c["yt_id"] for c in caidos] == ["bbbbbbbbbbb"] and caidos[0]["motivo"] == "no_existe"
+assert "HTTP 500" in open(os.path.join(tmp, "out", "enlaces.md"), encoding="utf-8").read()
+print("LINKS OK")

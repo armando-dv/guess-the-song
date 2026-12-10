@@ -15,6 +15,9 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: catalogo
+
 jobs:
   enriquecer:
     runs-on: ubuntu-latest

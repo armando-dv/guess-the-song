@@ -16,7 +16,11 @@ No necesita IA, claves ni cuentas. Todo se puede repetir con GitHub Actions.
 3. `build_songs.py` (Actions, sin red): aplica los filtros automáticos y escribe `songs.json` en la raíz
    (lo que carga el juego) y `out/dudas.csv` (lo único que hay que revisar a mano).
    Las correcciones a mano van en `overrides.csv` (yt_id, accion = incluir/excluir, year, genres, lang, nota).
-4. Para lanzarlo: pestaña Actions › "Catálogo de canciones" › Run workflow, o cambiar `trigger.txt`.
+4. `check_links.py` (Actions, flujo "Comprobar enlaces de vídeo", cada lunes a las 6:00 UTC o a mano):
+   pregunta a oEmbed por cada vídeo de `songs.json`, apunta los caídos en `out/caidos.csv`, regenera
+   `songs.json` sin ellos y deja el informe en `out/enlaces.md`. Para quitar la comprobación semanal,
+   borrar el bloque `schedule` de `.github/workflows/links.yml`.
+5. Para lanzar el catálogo: pestaña Actions › "Catálogo de canciones" › Run workflow, o cambiar `trigger.txt`.
 
 ## Reglas decididas
 - Año: primera publicación comercial de la grabación que suena en el vídeo. Reediciones y remasters no

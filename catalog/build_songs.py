@@ -7,6 +7,7 @@ Reglas automáticas (sin revisión manual):
 - Fuera lo que no tiene año fiable (estado distinto de "ok").
 - Fuera las añadidas como clásicas (tier 0, menos visualizaciones) cuyo año es 2000 o posterior.
 - Las canciones con año de confianza media van a out/dudas.csv para revisarlas a mano.
+- Fuera los vídeos de out/caidos.csv (los escribe check_links.py cada semana).
 Correcciones a mano: overrides.csv (columnas yt_id,accion,year,genres,lang,nota).
   accion = incluir | excluir | (vacío: solo corrige los campos que tengan valor).
 El resultado no lleva fechas ni métricas, para que dos ejecuciones iguales den el mismo archivo."""
@@ -27,12 +28,20 @@ def load_overrides(path):
     return {r["yt_id"].strip(): r for r in csv.DictReader(open(path, encoding="utf-8")) if r.get("yt_id", "").strip()}
 
 
-def decide(r, ov):
+def load_caidos(path):
+    if not os.path.exists(path):
+        return set()
+    return {r["yt_id"] for r in csv.DictReader(open(path, encoding="utf-8"))}
+
+
+def decide(r, ov, caidos=frozenset()):
     """Devuelve (entra, motivo). motivo explica por qué no entra o por qué es dudosa."""
     o = ov.get(r["yt_id"], {})
     acc = (o.get("accion") or "").strip().lower()
     if acc == "excluir":
         return False, "excluida a mano"
+    if r["yt_id"] in caidos:
+        return False, "vídeo caído (comprobación semanal)"
     if r.get("embed") != "ok":
         return False, "vídeo no incrustable (" + (r.get("embed") or "sin comprobar") + ")"
     if acc == "incluir":
@@ -63,13 +72,13 @@ def song(r, o):
             "l": (o.get("lang") or r.get("lang") or "").strip()}
 
 
-def build(rows, ov):
+def build(rows, ov, caidos=frozenset()):
     songs, out, seen = [], [], set()
     for r in rows:
         if r["yt_id"] in seen:
             continue
         seen.add(r["yt_id"])
-        ok, motivo = decide(r, ov)
+        ok, motivo = decide(r, ov, caidos)
         if ok:
             songs.append(song(r, ov.get(r["yt_id"], {})))
         else:
@@ -82,7 +91,7 @@ def main():
     src, dst = sys.argv[1], sys.argv[2]
     ov = load_overrides(sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "overrides.csv"))
     rows = list(csv.DictReader(open(src, encoding="utf-8")))
-    songs, out = build(rows, ov)
+    songs, out = build(rows, ov, load_caidos(os.path.join(os.path.dirname(os.path.abspath(src)), "caidos.csv")))
     with open(dst, "w", encoding="utf-8") as f:
         json.dump({"songs": songs}, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
