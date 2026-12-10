@@ -1,54 +1,61 @@
 # Medición de Wikidata como base del catálogo
 
-Canciones y singles con fecha, intérprete y 4 o más artículos de Wikipedia: **16704**.
+Canciones y singles con fecha, intérprete y 4 o más artículos de Wikipedia: **22789**.
 
 ## Por década
 
 | Década | Canciones | Con 8+ artículos | Con vídeo en Wikidata | Con vídeo (Wikidata o Kaggle) | Con grupo de MusicBrainz | Con género (7 familias) | Con idioma |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1950s | 133 | 59 | 12 % | 12 % | 30 % | 92 % | 36 % |
-| 1960s | 601 | 188 | 16 % | 17 % | 35 % | 85 % | 30 % |
-| 1970s | 1036 | 390 | 20 % | 23 % | 38 % | 89 % | 26 % |
-| 1980s | 1533 | 598 | 40 % | 45 % | 56 % | 89 % | 26 % |
-| 1990s | 2408 | 945 | 52 % | 55 % | 71 % | 88 % | 24 % |
-| 2000s | 4904 | 1764 | 45 % | 46 % | 62 % | 91 % | 20 % |
-| 2010s | 4792 | 1903 | 67 % | 68 % | 59 % | 87 % | 44 % |
-| 2020s | 1297 | 449 | 70 % | 71 % | 64 % | 80 % | 81 % |
+| 1950s | 493 | 245 | 7 % | 7 % | 11 % | 75 % | 72 % |
+| 1960s | 1670 | 848 | 11 % | 14 % | 14 % | 82 % | 66 % |
+| 1970s | 2151 | 914 | 15 % | 19 % | 22 % | 87 % | 50 % |
+| 1980s | 2420 | 1044 | 33 % | 40 % | 39 % | 86 % | 45 % |
+| 1990s | 3002 | 1191 | 48 % | 51 % | 60 % | 86 % | 32 % |
+| 2000s | 5377 | 1936 | 43 % | 45 % | 58 % | 90 % | 23 % |
+| 2010s | 5760 | 2251 | 66 % | 68 % | 54 % | 85 % | 47 % |
+| 2020s | 1916 | 730 | 67 % | 68 % | 50 % | 77 % | 82 % |
 
 ## Idioma (P407)
 
-(sin idioma): 10995, English: 4512, Japanese: 416, Spanish: 282, Korean: 143, French: 137, Italian: 59, German: 57, Dutch: 50, Russian: 27, Portuguese: 23, American English: 14
+(sin idioma): 12591, English: 8198, Spanish: 458, Japanese: 440, French: 281, Korean: 207, Italian: 119, German: 105, no linguistic content: 65, Portuguese: 65, Dutch: 65, Russian: 53
 
 ## Canciones utilizables (con año y vídeo)
 
-Total: **8878**; por década: 1950s: 16, 1960s: 107, 1970s: 245, 1980s: 690, 1990s: 1327, 2000s: 2286, 2010s: 3281, 2020s: 926
-Por idioma: ?: 4791, English: 3376, Spanish: 188, Japanese: 125, Korean: 94, French: 82
+Total: **10927**; por década: 1950s: 38, 1960s: 245, 1970s: 429, 1980s: 973, 1990s: 1559, 2000s: 2434, 2010s: 3938, 2020s: 1311
+Por idioma: ?: 5288, English: 4622, Spanish: 254, Korean: 137, Japanese: 136, French: 120
 
 ## Contra la lista de referencia (677 canciones, años elegidos a mano, sin revisar)
 
-- Están en Wikidata: 323 (47 %)
-- Año: exacto 297 (91 %), ±1 19 (5 %), falla 7 (2 %)
+- Están en Wikidata: 511 (75 %)
+- Año: exacto 465 (90 %), ±1 32 (6 %), falla 14 (2 %)
 
 | Década | Referencia | En Wikidata | Con vídeo |
 | --- | --- | --- | --- |
-| 1960s | 54 | 13 | 8 |
-| 1970s | 75 | 16 | 12 |
-| 1980s | 106 | 41 | 36 |
-| 1990s | 121 | 63 | 61 |
-| 2000s | 119 | 70 | 67 |
-| 2010s | 139 | 89 | 88 |
-| 2020s | 63 | 31 | 26 |
+| 1960s | 54 | 46 | 27 |
+| 1970s | 75 | 62 | 48 |
+| 1980s | 106 | 91 | 77 |
+| 1990s | 121 | 98 | 91 |
+| 2000s | 119 | 81 | 76 |
+| 2010s | 139 | 98 | 97 |
+| 2020s | 63 | 35 | 29 |
 
 ## Contra el catálogo actual (años de MusicBrainz)
 
-igual: 740, ±1: 202, Wikidata anterior: 108, Wikidata posterior: 20
+igual: 893, ±1: 236, Wikidata anterior: 186, Wikidata posterior: 23
 
 ## Fallos de año contra la referencia (hasta 40)
 
+- Nancy Sinatra – These Boots Are Made for Walkin': referencia 1966, Wikidata 1969
+- The Doors – Light My Fire: referencia 1967, Wikidata 1965
+- Santana – Oye como va: referencia 1970, Wikidata 1962
 - Mocedades – Eres tú: referencia 1973, Wikidata 2015
+- Cyndi Lauper – Girls Just Want to Have Fun: referencia 1983, Wikidata 1979
+- Heart – Alone: referencia 1987, Wikidata 1983
+- Los Lobos – La Bamba: referencia 1987, Wikidata 1983
 - Bobby Brown – My Prerogative: referencia 1988, Wikidata 2004
 - Sheryl Crow – All I Wanna Do: referencia 1993, Wikidata 1999
 - Faithless – Insomnia: referencia 1995, Wikidata 2005
+- Shania Twain – Man! I Feel Like a Woman!: referencia 1999, Wikidata 1997
 - MGMT – Kids: referencia 2007, Wikidata 2013
 - Jessie Ware – Say You Love Me: referencia 2012, Wikidata 2014
 - Meduza – Lose Control: referencia 2023, Wikidata 2019
