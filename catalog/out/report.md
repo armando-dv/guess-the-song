@@ -1,84 +1,95 @@
-# Informe del catálogo (300 canciones)
+# Informe del catálogo (3629 canciones)
 
-- Estado del año: {'ok': 150, 'sin_coincidencia': 26, 'conflicto': 101, 'error_red': 23}
-- Con año: 251 (83 %); sin conflicto: 150 (50 %)
-- Con género (de las que tienen año): 226 (90 %)
-- oEmbed: {'ok': 297, 'no_existe': 1, 'http_403': 2}
+- Estado del año: {'ok': 1923, 'media': 1193, 'pendiente': 282, 'sin_coincidencia': 231}
+- Con año: 3116 (85 %); confianza alta: 1923 (52 %)
+- Con género (de las que tienen año): 785 (25 %)
+- oEmbed: {'ok': 3598, 'no_existe': 11, 'no_incrustable': 7, 'http_403': 13}
 
-- Por década: {1970: 1, 1980: 4, 1990: 16, 2000: 51, 2010: 134, 2020: 45}
-- Por familia de género: {'pop': 147, 'rock': 102, 'hiphop': 120, 'dance': 72, 'latino': 38, 'indie': 59, 'soul': 30}
+- Por década: {1960: 5, 1970: 27, 1980: 80, 1990: 242, 2000: 588, 2010: 1597, 2020: 577}
+- Por familia de género: {'hiphop': 439, 'rock': 357, 'latino': 158, 'pop': 560, 'dance': 293, 'soul': 83, 'indie': 184}
 
 ## Sin coincidencia (hasta 40)
-- Marca MP – Mil Gracias Por Existir
-- 2 Chainz – We Own It
-- Kali Uchis – After The Storm
-- Hungria Hip Hop – Lembranças
-- Bizarrap – L-Gante: Bzrp Music Sessions, Vol.38
-- Standly – Pégate
-- 6ix9ine – Poles 1469
-- Ms. Lauryn Hill – Doo Wop
-- Amitabh Bhattacharya – Kesariya
-- Tanishk Bagchi – Bhool Bhulaiyaa 2 Title Track
-- Machine Gun Kelly – Home
-- Rochak Kohli – Tu Hi Yaar Mera
-- White Noise for Babies – Soothing White Noise
-- Chayanne – Madre Tierra
-- La Santa Grifa – Amnesia
+- Carlos Vives – Robarte un Beso
+- Shakira – Waka Waka Song]
+- Tanishk Bagchi – Vaaste
+- AP Dhillon – Brown Munde
+- Armaan Malik – Buttabomma
+- B Praak – Pachtaoge
+- Banda MS de Sergio Lizárraga – Me Vas a Extrañar
+- Cali Y El Dandee – Por Fin Te Encontré
+- Calvin Harris – Feels
+- Chencho Corleone – Me Porto Bonito
+- DJ Luian – Me Mata
+- DJ Luian – Solita
+- DJ Nelson – La Curiosidad
+- G-Eazy – No Limit
+- Jaani – Taaron Ke Shehar
+- Jubin Nautiyal – Dil Galti Kar Baitha Hai
+- Kenshi Yonezu – Lemon
+- Kumaar – Thoda Thoda Pyaar
+- Mambo Kingz – Me Mata
+- Mambo Kingz – Solita
+- Meet Bros. – Dil Galti Kar Baitha Hai
 - Mithoon – Phir Bhi Tumko Chaahunga
+- Omar Varela – Loca
+- Pritam – Khairiyat
+- Rashmi Virag – Leja Re
+- (G)I-DLE – MORE
+- 6ix9ine – Poles 1469
+- A.R. Rahman – Param Sundari
+- AP Dhillon – Excuses
+- AP Dhillon – Insane
+- Ado – New Genesis
+- Ado – Odo
+- Ado – Usseewa
+- Ajaxx – Eu Fiz o Jogo Virar
+- Ajaxx – Freio da Blazer
+- Ajay-Atul – Abhi Mujh Mein Kahin
+- Ajay-Atul – Brothers Anthem
 - Ajay-Atul – Deva Shree Ganesha
-- Plan B – Ella Fuma
-- Tchakabum – Onda Onda
-- BTS – Boy
-- Mari Fernandez – Eu Gosto Assim
-- Kid Ink – Show Me
-- Fifth Harmony – All In My Head
-- Lata Mangeshkar – Aankhein Khuli
-- Gaab – Tem Café
-- Troye Sivan – Dance To This
+- Akhil – Bachalo
+- Alan Walker – On My Way
 
-## Conflictos de año (hasta 40)
-- Dido – Thank You: elegido 2001, candidatos 2001,2002,2005,2006,2015,2023
-- The All-American Rejects – Gives You Hell: elegido 2008, candidatos 2008,2009,2017
-- Eve – Let Me Blow Ya Mind: elegido 2001, candidatos 2001,2015,2020,2024,2025
-- SEVENTEEN – HOT: elegido 2022, candidatos 2022,2024
-- Keyshia Cole – Last Night: elegido 2007, candidatos 2007,2009,2010,2021,2025
-- The Living Tombstone – I Got No Time: elegido 2016, candidatos 2016,2025
-- Soundgarden – Black Hole Sun: elegido 1994, candidatos 1994,2006,2008,2009,2010,2015,2016,2017
-- Sting – Englishman In New York: elegido 2010, candidatos 1988,1993,1994,2000,2010
-- Labrinth – Jealous: elegido 2015, candidatos 2014,2015,2023
-- Skrillex – Wild for the Night: elegido 2012, candidatos 2012,2013,2016
-- Michael Bublé – Everything: elegido 2007, candidatos 2007,2015
-- Los Angeles De Charly – Un Sueño: elegido 2003, candidatos 2000,2003,2006,2019
-- Milky Chance – Flashed Junk Mind: elegido 2013, candidatos 2013,2014,2015
-- Madison Beer – All Day And Night: elegido 2024, candidatos 2019,2024
-- Liberación – Enamorado De Un Fantasma: elegido 1995, candidatos 1995,2010,2016
-- Raça Negra – Cheia de Manias: elegido 2005, candidatos 2005,2007,2008,2010,2012,2019
-- Green Day – 21 Guns: elegido 2012, candidatos 2009,2012
-- Jess Glynne – Hold My Hand: elegido 2015, candidatos 2015,2018,2025,2026
-- George Strait – Troubadour: elegido 2008, candidatos 2008,2013
-- blink-182 – All The Small Things: elegido 1999, candidatos 1999,2000,2009
-- Kendo Kaponi – Delincuente: elegido 2019, candidatos 2019,2026
-- Pet Shop Boys – It's a Sin: elegido 2026, candidatos 1991,2003,2019,2023,2026
-- Boney M. – Ma Baker: elegido 1977, candidatos 1977,1992,1994,1999,2001,2006,2010,2011,2016,2025
-- Journey – Separate Ways: elegido 1983, candidatos 1983,2006
-- BLACKPINK – Kill This Love: elegido 2019, candidatos 2019,2021
-- Green Day – Wake Me up When September Ends: elegido 2005, candidatos 2005,2010,2015,2018
-- The Weeknd – Blinding Lights: elegido 2019, candidatos 2019,2021
-- Evanescence – Going Under: elegido 2004, candidatos 2004,2006
-- Selena – Como La Flor: elegido 1992, candidatos 1992,1995,2005,2025
-- Lil Durk – Laugh Now Cry Later: elegido 2020, candidatos 2020,2024
-- Queen – I Want To Break Free: elegido 2006, candidatos 2006,2011,2025
-- Shakira – Hips Don't Lie: elegido 2006, candidatos 2006,2007,2010,2018,2019
-- Swae Lee – Close To Me: elegido 2018, candidatos 2018,2019,2020
-- Eurythmics – Sweet Dreams: elegido 1992, candidatos 1992,1999,2000,2002,2007,2011
-- Pitbull – Fireball: elegido 2014, candidatos 2014,2015,2022
-- Starship – We Built This City: elegido 1985, candidatos 1985,1986,1996,2002,2022
-- 50 Cent – In Da Club: elegido 2023, candidatos 2003,2008,2010,2015,2020,2023
-- Phil Collins – Another Day in Paradise: elegido 1989, candidatos 1989,1994,2006
-- Gustavo Cerati – Adiós: elegido 2006, candidatos 2006,2007,2015
-- The Pussycat Dolls – Hush Hush; Hush Hush: elegido 2009, candidatos 2008,2009,2010,2011
+## Año con confianza media (hasta 40)
+- Arcángel – Tu No Vive Asi: elegido 2016, candidatos 2016
+- Audioslave – Like a Stone: elegido 2003, candidatos 2003
+- Billie Eilish – lovely: elegido 2018, candidatos 2018
+- Bon Jovi – It's My Life: elegido 1993, candidatos 1993,2007,2008,2023
+- Bradley Cooper – Shallow: elegido 2020, candidatos 2020
+- Bruno Mars – Just the Way You Are: elegido 2010, candidatos 2010
+- Cardi B – I Like It: elegido 2018, candidatos 2018,2020,2021
+- Charlie Puth – We Don't Talk Anymore: elegido 2016, candidatos 2016
+- Clean Bandit – Rockabye: elegido 2018, candidatos 2018
+- Clean Bandit – Symphony: elegido 2017, candidatos 2017
+- CoComelon – Baa Baa Black Sheep: elegido 2019, candidatos 2019
+- CoComelon – Baby Shark: elegido 2021, candidatos 2021
+- CoComelon – Old MacDonald: elegido 2019, candidatos 2019
+- CoComelon – Wheels on the Bus: elegido 2019, candidatos 2019
+- Coldplay – The Scientist: elegido 2002, candidatos 2002
+- Coolio – Gangsta's Paradise: elegido 2001, candidatos 2001,2003,2009,2011
+- DJ Khaled – Wild Thoughts: elegido 2018, candidatos 2018
+- DJ Snake – Let Me Love You: elegido 2019, candidatos 2019
+- DJ Snake – Turn Down for What: elegido 2014, candidatos 2014
+- Darell – Te Boté: elegido 2018, candidatos 2018
+- Diplo – Where Are Ü Now: elegido 2015, candidatos 2015
+- Dr. Dre – Still D.R.E.: elegido 2000, candidatos 2000
+- Eminem – Without Me: elegido 2002, candidatos 2002,2014
+- Guns N' Roses – November Rain: elegido 2021, candidatos 2021
+- Guns N' Roses – Sweet Child O' Mine: elegido 2013, candidatos 2013,2017,2019
+- Guru Randhawa – High Rated Gabru: elegido 2017, candidatos 2017
+- Hariharan – Shree Hanuman Chalisa: elegido 1992, candidatos 1992
+- Iggy Azalea – Fancy: elegido 2014, candidatos 2014
+- Imagine Dragons – Radioactive: elegido 2015, candidatos 2015,2022
+- J Balvin – Con Altura: elegido 2019, candidatos 2019
+- Jessie J – Bang Bang: elegido 2024, candidatos 2024
+- Jhayco – DÁKITI: elegido 2021, candidatos 2021,2026
+- Jubin Nautiyal – Lut Gaye: elegido 2021, candidatos 2021
+- KAROL G – China: elegido 2019, candidatos 2019
+- Katy Perry – Dark Horse: elegido 2014, candidatos 2014,2016
+- LMFAO – Party Rock Anthem: elegido 2013, candidatos 2013
+- Lady Gaga – Shallow: elegido 2025, candidatos 2025
+- Lenny Tavárez – Nena Maldición: elegido 2018, candidatos 2018
+- Linkin Park – In the End: elegido 2022, candidatos 2022
+- Linkin Park – Numb: elegido 2003, candidatos 2003
 
 ## Géneros de Wikidata sin traducir a ninguna familia (hasta 40)
-- Raça Negra: pagode
-- Gerardo Ortiz: regional Mexican music
-- Eduardo Costa: sertanejo
