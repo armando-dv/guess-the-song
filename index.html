@@ -139,6 +139,27 @@ details p{margin-top:10px;color:var(--muted)}
 .rank .pos{width:22px;text-align:center}
 .trophy{font-size:72px;line-height:1;filter:drop-shadow(0 10px 30px rgba(255,200,87,.45))}
 .end h1{font-size:36px;letter-spacing:-.6px}
+/* ---- pantalla de juego ---- */
+#roundApp{gap:12px}
+.hostbar{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#5b3fd6,#7c4dff);box-shadow:0 8px 24px -10px rgba(124,77,255,.7);padding:10px 14px}
+.hostbar .av{flex-basis:30px;height:30px;font-size:13px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+/* El reproductor de YouTube se enmarca con borde y halo, pero nunca se tapa ni se oculta. */
+.stagewrap{position:relative;isolation:isolate;padding:4px;border-radius:calc(var(--r) + 4px);background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02));box-shadow:0 0 0 1px var(--line)}
+.stagewrap::before{content:'';position:absolute;inset:14% 6% -6%;z-index:-1;border-radius:inherit;background:linear-gradient(120deg,var(--accent),#7c4dff);filter:blur(28px);opacity:.28;pointer-events:none}
+.stage{border-radius:var(--r);min-height:0}
+#controls .primary{min-height:60px;font-size:18px}
+.answer{position:relative;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#241f3d,var(--surface) 60%)}
+.answer .a3{font-variant-numeric:tabular-nums}
+.pick{border:1px solid var(--line)}
+.pick .tot{min-width:44px;text-align:center;padding:4px 10px;border-radius:999px;background:var(--surface2);color:var(--muted);font-variant-numeric:tabular-nums}
+.pick .tot.has{background:rgba(255,200,87,.16);color:var(--accent2)}
+.tog{min-height:56px;border-radius:14px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--surface2);font-weight:700}
+.tog[aria-pressed=true]{background:var(--ok);color:#06210f;box-shadow:0 6px 18px -8px rgba(74,222,128,.8)}
+.tog[aria-pressed=true]::before{content:'✓ '}
+.tog[data-lv="1"]{background:var(--accent2);color:#2a1d00;box-shadow:0 6px 18px -8px rgba(255,200,87,.8)}
+.tog{white-space:nowrap}
+.tog[data-k=y]::before{content:none}
+#below{padding-bottom:4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -271,7 +292,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.15';
+const VERSION = '0.16';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -593,7 +614,7 @@ function viewRoundShell() {
   return `<div class="row" id="rhead"></div>
     <div class="hostbar" id="hostcard"></div>
     <div id="timer"></div>
-    <div class="stage" id="stage"></div>
+    <div class="stagewrap"><div class="stage" id="stage"></div></div>
     <div class="muted" id="note"></div>
     <div id="err"></div>
     <div class="row" id="controls"></div>
@@ -603,17 +624,17 @@ function updateRoundHead() {
   const g = S.game;
   document.getElementById('rhead').innerHTML = `<span class="badge">${t('roundOf', {n: g.round + 1, m: S.rounds})}</span><span class="grow"></span>
       <button class="small ghost" data-a="quit" id="quitBtn">${t('quit')}</button>`;
-  document.getElementById('hostcard').textContent = t('hostBar', {name: g.names[hostIdx()]});
+  document.getElementById('hostcard').innerHTML = `${avatar(g.names[hostIdx()], hostIdx())}<span>${esc(t('hostBar', {name: g.names[hostIdx()]}))}</span>`;
 }
 
 function pickRow(i) {
   const g = S.game, p = g.picks[i];
   const yLabel = p.y === 2 ? t('yearExact') : p.y === 1 ? t('yearOff') : t('year');
-  return `<div class="card pick"><div class="row"><span class="name grow">${esc(g.names[i])}</span><span class="tot">+${pts(p)}</span></div>
+  return `<div class="card pick"><div class="row"><span class="name grow">${esc(g.names[i])}</span><span class="tot${pts(p) ? ' has' : ''}">+${pts(p)}</span></div>
     <div class="row">
       <button class="tog" data-a="pick" data-i="${i}" data-k="a" aria-pressed="${!!p.a}">${t('artist')}</button>
       <button class="tog" data-a="pick" data-i="${i}" data-k="t" aria-pressed="${!!p.t}">${t('titleBtn')}</button>
-      <button class="tog" data-a="pick" data-i="${i}" data-k="y" aria-pressed="${p.y > 0}">${yLabel}</button>
+      <button class="tog" data-a="pick" data-i="${i}" data-k="y" data-lv="${p.y}" aria-pressed="${p.y > 0}">${yLabel}</button>
     </div></div>`;
 }
 
@@ -623,9 +644,9 @@ function viewBelow() {
   return `<div class="card answer"><div class="muted">${t('answer')}</div>
       <div class="a1">${esc(s.artist)}</div><div class="a2">${esc(s.title)}</div><div class="a3">${s.year}</div></div>
     <h2>${t('whoGot')}</h2>${rows}
-    <button class="primary" data-a="confirm">${t('confirm')}</button>
-    <div class="row wrap"><button class="small ghost" data-a="skip">${t('changeSong')}</button>
-      <button class="small ghost" data-a="broken">${t('videoBroken')}</button></div>`;
+    <div class="row wrap"><button class="small ghost grow" data-a="skip">${t('changeSong')}</button>
+      <button class="small ghost grow" data-a="broken">${t('videoBroken')}</button></div>
+    <button class="primary" data-a="confirm">${t('confirm')}</button>`;
 }
 
 function updateControls() {
