@@ -72,6 +72,15 @@ EXCLUDE_KEYWORDS = ["k-pop", "j-pop", "c-pop", "mandopop", "cantopop", "bollywoo
                     "pagode", "sertanejo", "forró", "forro", "axé", "funk carioca", "brazilian"]
 
 
+EXCLUDE_KEYWORDS += ["reggaeton", "reggaetón", "latin trap", "dembow"]   # 12-12-2026: el mínimo de reggaeton
+
+# Familias del filtro del juego (12-12-2026): cuatro grupos amplios. Latino no es familia propia: cada canción
+# latina va a su género (rock en español a Rock; salsa, Macarena… a Pop si no tiene otro).
+GROUP_OF = {"pop": "pop", "rock": "rock", "indie": "rock", "hiphop": "hiphop", "soul": "hiphop", "dance": "dance",
+            "latino": None}
+GROUPS = ["pop", "rock", "hiphop", "dance"]
+
+
 def is_excluded(labels):
     return any(k in l.lower() for l in labels for k in EXCLUDE_KEYWORDS)
 

@@ -31,7 +31,7 @@ def main():
     for r in wd:
         for k in key_variants(r["performers"], r["title"]):
             idx[k].append(r)
-    seed = list(csv.DictReader(open(os.path.join(HERE, "seed.csv"), encoding="utf-8")))
+    seed = list(csv.DictReader(open(os.path.join(HERE, "kaggle_ids.csv"), encoding="utf-8")))
     seed_yt = {(norm(r["artist"]), norm(clean_title(r["title"]))): r["yt_id"] for r in seed}
     for r in wd:
         r["yt_any"] = r["yt_ids"].split("|")[0] if r["yt_ids"] else next(

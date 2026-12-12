@@ -1,11 +1,10 @@
-"""Paso 3 (local o Actions, sin red): del catálogo enriquecido saca songs.json para el juego.
+"""Paso 3 (local o Actions, sin red): del catálogo elegido (select_songs.py) saca songs.json para el juego.
 Uso: python3 build_songs.py out/catalog.csv ../songs.json [overrides.csv]
 
 Reglas automáticas (sin revisión manual):
 - Fuera lo que YouTube oEmbed no deja incrustar o no existe.
 - Fuera lo marcado "excluir" por género (K-pop, Bollywood, etc.; ver common.EXCLUDE_KEYWORDS).
 - Fuera lo que no tiene año fiable (estado distinto de "ok").
-- Fuera las añadidas como clásicas (tier 0, menos visualizaciones) cuyo año es 2000 o posterior.
 - Las canciones con año de confianza media van a out/dudas.csv para revisarlas a mano.
 - Fuera los vídeos de out/caidos.csv (los escribe check_links.py cada semana).
 Correcciones a mano: overrides.csv (columnas yt_id,accion,year,genres,lang,nota).
@@ -17,7 +16,7 @@ import os
 import sys
 from collections import Counter
 
-from common import FAMILIES
+from common import GROUPS
 
 OUT_COLS = ["motivo", "artist", "title", "year", "years", "genres", "yt_id", "channel"]
 
@@ -48,9 +47,6 @@ def decide(r, ov, caidos=frozenset()):
         return (True, "") if year_of(r, o) else (False, "incluida a mano pero sin año")
     if (r.get("excluir") or "") == "si":
         return False, "contenido excluido por género"
-    y = year_of(r, o)
-    if str(r.get("tier", "")) == "0" and y and y >= 2000:
-        return False, "clásica añadida que es de 2000 o posterior"
     if o.get("year"):
         return True, ""
     if r.get("status") == "ok" and r.get("year"):
@@ -68,7 +64,7 @@ def year_of(r, o):
 def song(r, o):
     g = (o.get("genres") or r.get("genres") or "").replace(",", "|")
     return {"id": r["yt_id"], "a": r["artist"], "t": r["title"], "y": year_of(r, o),
-            "g": [x for x in g.split("|") if x in FAMILIES],
+            "g": [x for x in g.split("|") if x in GROUPS],
             "l": (o.get("lang") or r.get("lang") or "").strip()}
 
 

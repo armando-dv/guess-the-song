@@ -13,7 +13,7 @@ with sync_playwright() as p:
     page.goto('file://' + ROOT + '/index.html?sim&lang=es')
     page.screenshot(path='/tmp/shot_home.png')
     page.click('[data-a=new]')
-    assert 'v0.11' in page.inner_text('#ver')
+    assert 'v0.12' in page.inner_text('#ver')
     assert 'Experto' not in page.inner_text('main:not([hidden])') and 'Reproductor' not in page.inner_text('main:not([hidden])')
     page.click('[data-a=rounds][data-v="5"]')
     page.screenshot(path='/tmp/shot_setup.png', full_page=True)

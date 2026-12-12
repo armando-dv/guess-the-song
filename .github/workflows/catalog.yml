@@ -1,13 +1,17 @@
 name: Catálogo de canciones
 
-# Se ejecuta a mano (pestaña Actions > Run workflow) o al cambiar catalog/trigger.txt.
-# No usa claves ni cuentas: solo MusicBrainz, Wikidata y YouTube oEmbed (todos públicos).
+# Se ejecuta a mano (pestaña Actions > Run workflow) o al cambiar catalog/trigger.txt. Unos 15-30 minutos.
+# Wikidata (lista, año, género, idioma) -> elección de canciones y comprobación de vídeos (oEmbed) -> songs.json.
+# No usa claves ni cuentas.
 on:
   workflow_dispatch:
     inputs:
-      limite:
-        description: "Nº de canciones (0 = todas)"
-        default: "300"
+      por_decada:
+        description: "Canciones por década"
+        default: "215"
+      latinas:
+        description: "Cupo de canciones latinas"
+        default: "50"
   push:
     paths:
       - "catalog/trigger.txt"
@@ -19,22 +23,23 @@ concurrency:
   group: catalogo
 
 jobs:
-  enriquecer:
+  catalogo:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Leer límite
-        id: cfg
-        run: |
-          if [ -n "${{ github.event.inputs.limite }}" ]; then echo "limite=${{ github.event.inputs.limite }}" >> "$GITHUB_OUTPUT";
-          else echo "limite=$(head -n1 catalog/trigger.txt | tr -dc '0-9')" >> "$GITHUB_OUTPUT"; fi
-      - name: Generar catálogo
+      - name: Consultar Wikidata
         working-directory: catalog
-        run: python3 enrich.py seed.csv out "${{ steps.cfg.outputs.limite }}"
+        run: python3 wikidata_fetch.py wikidata
+      - name: Elegir canciones y comprobar vídeos
+        working-directory: catalog
+        env:
+          PER_DECADE: ${{ github.event.inputs.por_decada || '215' }}
+          LATIN: ${{ github.event.inputs.latinas || '50' }}
+        run: python3 select_songs.py wikidata out
       - name: Generar songs.json para el juego
         working-directory: catalog
         run: python3 build_songs.py out/catalog.csv ../songs.json
@@ -43,7 +48,7 @@ jobs:
         run: |
           git config user.name "catalog-bot"
           git config user.email "catalog-bot@users.noreply.github.com"
-          git add catalog/out catalog/cache
+          git add catalog/wikidata catalog/out catalog/cache || true
           if [ -f songs.json ]; then git add songs.json; fi
           git commit -m "Catálogo: resultados automáticos" || echo "sin cambios"
           git pull --rebase origin main

@@ -2,6 +2,9 @@
 Guarda SOLO artista, título, álbum, id de YouTube, canal, tipo de canal y un nivel de fama (tier).
 No se guardan visualizaciones, descripciones ni otras métricas.
 Uso: python3 extract_seed.py Spotify_Youtube.csv seed.csv [min_views] [min_views_clasicos]
+Con min_views_clasicos = 0 guarda todas las canciones del CSV (así se genera kaggle_ids.csv, la lista
+de vídeos de respaldo del catálogo de Wikidata):
+    python3 extract_seed.py Spotify_Youtube.csv kaggle_ids.csv 1e8 0
 
 Para no dejar fuera los 60, 70, 80 y 90 (tienen menos visualizaciones en YouTube):
 - tier 3/2/1: 1.000 M / 500 M / 100 M visualizaciones o más (como antes).
@@ -50,7 +53,7 @@ def main():
             key = (norm(artist), norm(clean_title(title)))
             if views >= min_views:
                 tier = 3 if views >= 1e9 else 2 if views >= 5e8 else 1
-            elif (key in ref_keys and views >= 1e6) or (views >= min_old and (
+            elif min_old == 0 or (key in ref_keys and views >= 1e6) or (views >= min_old and (
                     old_hint(r) or key[0] in old_artists or COMPILATION.search(r["Album"]))):
                 tier = 0
             else:

@@ -8,12 +8,12 @@ import threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GEN = ['pop', 'rock', 'hiphop', 'dance', 'latino', 'soul', 'indie']
+GEN = ['pop', 'rock', 'hiphop', 'dance']
 songs = []
 for i in range(140):   # 20 por década (60s..2020s); 2000s y 2010s en inglés, 80s en español
     y = 1960 + (i // 20) * 10 + i % 10
     lang = 'es' if 1980 <= y < 1990 else 'en' if y >= 2000 else ['en', 'es'][i % 2]
-    songs.append({'id': f'vid{i:08d}', 'a': f'Artista {i}', 't': f'Tema {i}', 'y': y, 'g': [GEN[i % 7]], 'l': lang})
+    songs.append({'id': f'vid{i:08d}', 'a': f'Artista {i}', 't': f'Tema {i}', 'y': y, 'g': [GEN[i % 4]], 'l': lang})
 CAT = json.dumps({'songs': songs})
 
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT))

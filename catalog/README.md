@@ -1,44 +1,34 @@
 # Generador de catálogo
 
-No necesita IA, claves ni cuentas. Todo se puede repetir con GitHub Actions.
+No necesita IA, claves ni cuentas. Todo se repite con GitHub Actions (flujo "Catálogo de canciones",
+unos 15-30 minutos; se lanza a mano o cambiando `trigger.txt`).
 
-1. `extract_seed.py` (en local, el CSV original no está en el repositorio): del CSV de Kaggle
-   "Spotify and YouTube" (licencia CC0) saca `seed.csv` (artista, título, álbum, id de YouTube, canal,
-   tipo de canal y nivel de fama `tier`). No se guardan visualizaciones, descripciones ni otras métricas.
-   `python3 extract_seed.py Spotify_Youtube.csv seed.csv`
-   - tier 3/2/1: 1.000 M / 500 M / 100 M visualizaciones o más.
-   - tier 0: canciones con 10 M o más que parecen anteriores a 2000 (año anterior a 2000 en la
-     descripción o el álbum del vídeo, artista con canciones antiguas en la lista de referencia, o
-     recopilatorio), más las de la lista de referencia. Sirve para que no falten los 60, 70, 80 y 90.
-2. `enrich.py` (Actions): añade el año (MusicBrainz, primera publicación de la grabación), el género
-   (Wikidata → 7 familias), el país del artista y el idioma (Wikidata + palabras del título), y comprueba
-   que el vídeo se pueda incrustar (YouTube oEmbed). Escribe `out/catalog.csv` y `out/report.md`.
-   Trabaja por fases (grabaciones, artistas, Wikidata, primer single, oEmbed) con un presupuesto de
-   230 minutos; lo que no le dé tiempo lo hace la siguiente ejecución, porque todo queda en `cache/`.
-   El año sale de la grabación más antigua y, para canciones anteriores a 2005 o dudosas, del primer
-   single si es anterior (la búsqueda de grabaciones solo trae 15 y en las antiguas suelen ser recopilatorios).
-3. `build_songs.py` (Actions, sin red): aplica los filtros automáticos y escribe `songs.json` en la raíz
-   (lo que carga el juego) y `out/dudas.csv` (lo único que hay que revisar a mano).
-   Las correcciones a mano van en `overrides.csv` (yt_id, accion = incluir/excluir, year, genres, lang, nota).
-4. `check_links.py` (Actions, flujo "Comprobar enlaces de vídeo", cada lunes a las 6:00 UTC o a mano):
-   pregunta a oEmbed por cada vídeo de `songs.json`, apunta los caídos en `out/caidos.csv`, regenera
-   `songs.json` sin ellos y deja el informe en `out/enlaces.md`. Para quitar la comprobación semanal,
-   borrar el bloque `schedule` de `.github/workflows/links.yml`.
-5. Para lanzar el catálogo: pestaña Actions › "Catálogo de canciones" › Run workflow, o cambiar `trigger.txt`.
+1. `wikidata_fetch.py`: consulta Wikidata (CC0) por periodos y guarda `wikidata/songs_wd.csv` (canciones,
+   singles y obras musicales con fecha, intérprete y 4 o más Wikipedias) y `wikidata/artists_wd.csv`
+   (género y país de cada intérprete).
+2. `select_songs.py`: elige las 215 canciones más famosas de cada década (60s a 2020s) más 50 latinas,
+   comprueba los vídeos con YouTube oEmbed (caché en `cache/yt_oembed.json`) y escribe `out/catalog.csv`
+   y `out/report.md` (con las menos famosas de cada década, para revisarlas).
+3. `build_songs.py`: aplica las correcciones a mano de `overrides.csv` (yt_id, accion = incluir/excluir,
+   year, genres, lang, nota) y escribe `songs.json` en la raíz, que es lo que carga el juego.
+4. `check_links.py` (flujo "Comprobar enlaces de vídeo", cada lunes a las 6:00 UTC o a mano): pregunta
+   a oEmbed por cada vídeo de `songs.json`, apunta los caídos en `out/caidos.csv`, regenera `songs.json`
+   sin ellos y deja el informe en `out/enlaces.md`. Para quitar la comprobación semanal, borrar el bloque
+   `schedule` de `.github/workflows/links.yml`.
 
 ## Reglas decididas
-- Año: primera publicación comercial de la grabación que suena en el vídeo. Reediciones y remasters no
-  cambian el año; una versión de otro artista lleva el suyo.
-- Siete familias de género: pop, rock, hiphop, dance, latino, soul, indie. Country y folk van con rock;
-  reggae, ska y dancehall con pop (tablas en `common.py`).
-- Idiomas: es, en, pt, otro.
-- Fuentes: Kaggle "Spotify and YouTube" (CC0, solo ids y nombres), MusicBrainz (solo datos principales, CC0;
-  nunca sus etiquetas de género, que son no comerciales), Wikidata (CC0) y YouTube oEmbed.
+- Fama: número de Wikipedias con artículo sobre la canción. Las de Eurovisión cuentan un tercio.
+- Año: primera publicación de la canción (la fecha más antigua en Wikidata). En la medición del
+  10-12-2026 acertó el año exacto en el 90 % de la lista de referencia.
+- Vídeo: el de Wikidata y, si falta o no se puede incrustar, el de Kaggle "Spotify and YouTube"
+  (`kaggle_ids.csv`, licencia CC0, solo nombres e ids; se genera con `extract_seed.py`).
+- Cuatro familias de género: pop, rock (con indie), hiphop (hip hop, R&B y soul) y dance. Latino no es
+  familia: cada canción latina va a su género (o a pop). Tablas en `common.py`.
+- Fuera: reggaeton, K-pop, Bollywood, etc., y canciones en japonés, coreano o hindi.
+- Idiomas: es, en, pt, otro (el de Wikidata o, si falta, por el país del intérprete y el título).
+- No se usan las etiquetas de género de MusicBrainz (licencia no comercial) ni Spotify.
 
-## Pruebas
-`python3 tests/test_catalog.py` (sin red ni dependencias).
-
-## Referencia de años
-`reference/anios_curados_borrador.csv` es la lista de 677 canciones con año elegido a mano por Claude
-(no revisado por una persona). Sirve para medir el acierto del año automático:
-`python3 evaluate.py out/catalog.csv reference/anios_curados_borrador.csv`
+## Otros
+- `wikidata_measure.py`: mide la cobertura de Wikidata (flujo "Medir Wikidata"); resultado en `wikidata/medicion.md`.
+- `reference/anios_curados_borrador.csv`: 677 canciones con año elegido a mano por Claude, sin revisar.
+- Pruebas: `python3 tests/test_catalog.py` (sin red ni dependencias).

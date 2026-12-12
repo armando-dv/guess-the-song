@@ -9,7 +9,7 @@ import sys
 import time
 from collections import Counter
 
-from enrich import oembed
+from net import oembed
 
 MOTIVO = {401: "no_incrustable", 403: "no_incrustable", 404: "no_existe"}
 
