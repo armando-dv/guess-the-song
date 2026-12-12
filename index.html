@@ -81,12 +81,13 @@ h3{font-size:14px;margin:4px 0 -4px;color:var(--text);font-weight:650}
 .pick .tot{font-weight:800;color:var(--accent2)}
 .tog{min-height:48px;flex:1;padding:0 8px;font-size:15px}
 .tog[aria-pressed=true]{background:var(--ok);color:#06210f}
-.rank{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--surface2)}
+.rank{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .rank:last-child{border-bottom:0}
 .rank .pos{width:28px;font-weight:800;color:var(--muted)}
 .rank .nm{flex:1;font-weight:700}
-.rank .sc{font-weight:800;font-size:20px}
+.rank .sc{font-weight:800;font-size:22px;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
 .gain{background:var(--ok);color:#06210f;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
+.gain.zero{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--surface2)}
 .gain.host{background:var(--surface2);color:var(--muted)}
 .warn{background:#3a1d26;border:1.5px solid var(--bad);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
 details{background:var(--surface);border-radius:var(--r);padding:14px 16px}
@@ -118,6 +119,26 @@ details p{margin-top:10px;color:var(--muted)}
 .foot .count{text-align:center;font-size:13px;color:var(--muted);font-weight:600}
 .foot .count.warn{display:block;background:#3a1d26;border:1.5px solid var(--bad);color:var(--text);padding:10px 12px;text-align:left}
 .sect .note{font-size:13px;color:var(--muted)}
+/* ---- pantallas cortas: contenido centrado en el espacio libre ---- */
+.mid{margin:auto 0;display:flex;flex-direction:column;gap:16px}
+.mid+.foot{margin-top:0}
+.center{align-items:center;text-align:center}
+.av.xl{flex:none;margin:18px 0 10px;width:104px;height:104px;font-size:44px;box-shadow:0 0 0 6px var(--bg),0 0 0 8px var(--c),0 12px 48px -8px var(--c)}
+.handoff h1{font-size:44px;letter-spacing:-1px;word-break:break-word}
+.handoff .muted{max-width:300px;font-size:15px}
+.dots{display:flex;gap:4px;width:100%;max-width:280px}
+.dots i{flex:1;height:4px;border-radius:2px;background:var(--surface2)}
+.dots i.on{background:var(--accent2)}
+.songcard{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.songcard .disc{flex:0 0 48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:linear-gradient(135deg,#5b3fd6,var(--accent))}
+.songcard .st{font-weight:800;font-size:17px;line-height:1.2}
+.songcard .sy{color:var(--accent2);font-weight:800}
+.board{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:6px 14px}
+.rank .av{flex-basis:32px;height:32px;font-size:14px}
+.rank.lead .sc{color:var(--accent2)}
+.rank .pos{width:22px;text-align:center}
+.trophy{font-size:72px;line-height:1;filter:drop-shadow(0 10px 30px rgba(255,200,87,.45))}
+.end h1{font-size:36px;letter-spacing:-.6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -250,7 +271,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.14';
+const VERSION = '0.15';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -623,16 +644,20 @@ function rankRows(showGain) {
   const order = g.names.map((n, i) => i).sort((a, b) => g.scores[b] - g.scores[a]);
   return order.map((i, k) => {
     let badge = '';
-    if (showGain && g.lastGain) badge = i === g.lastHost ? `<span class="gain host">${t('hostBadge')}</span>` : `<span class="gain">+${g.lastGain[i]}</span>`;
-    return `<div class="rank"><span class="pos">${k + 1}</span><span class="nm">${esc(g.names[i])}</span>${badge}<span class="sc">${g.scores[i]}</span></div>`;
+    if (showGain && g.lastGain) badge = i === g.lastHost ? `<span class="gain host">${t('hostBadge')}</span>` : `<span class="gain${g.lastGain[i] ? '' : ' zero'}">+${g.lastGain[i]}</span>`;
+    const lead = g.scores[i] > 0 && g.scores[i] === g.scores[order[0]];
+    return `<div class="rank${lead ? ' lead' : ''}"><span class="pos">${lead ? '👑' : k + 1}</span>${avatar(g.names[i], i)}<span class="nm">${esc(g.names[i])}</span>${badge}<span class="sc">${g.scores[i]}</span></div>`;
   }).join('');
 }
 
+const roundDots = done => `<div class="dots" aria-hidden="true">${Array.from({length: S.rounds}, (_, k) => `<i${k < done ? ' class="on"' : ''}></i>`).join('')}</div>`;
 function viewHandoff() {
-  const g = S.game, name = esc(g.names[hostIdx()]);
-  return `<div class="hero stack"><span class="badge" style="align-self:flex-start">${t('roundOf', {n: g.round + 1, m: S.rounds})}</span>
+  const g = S.game, h = hostIdx(), name = esc(g.names[h]);
+  return `<div class="mid center handoff">
+    <span class="badge">${t('roundOf', {n: g.round + 1, m: S.rounds})}</span>${roundDots(g.round + 1)}
+    ${avatar(g.names[h], h, 'xl')}
     <span class="tag">${t('handoffTag')}</span><h1>${name}</h1><p class="muted">${t('handoffNote')}</p></div>
-    <button class="primary" data-a="go">${t('handoffGo', {name})}</button>`;
+    <div class="foot"><button class="primary" data-a="go">${t('handoffGo', {name})}</button></div>`;
 }
 
 // ---------- temporizador de respuesta ----------
@@ -679,20 +704,23 @@ function updateTimer() {
 function viewBoard() {
   const g = S.game, nextHost = g.names[hostIdx()];
   const s = g.lastSong;
-  return `<span class="tag">${t('groupLook')}</span><span class="badge" style="align-self:flex-start">${t('roundDone', {n: g.round, m: S.rounds})}</span>
-    <div class="card"><div class="muted">${t('was')}</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
-    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div>
-    <button class="primary" data-a="next">${t('nextRound', {n: g.round + 1, name: esc(nextHost)})}</button>`;
+  return `<div class="mid">
+    <div class="stack center"><span class="tag">${t('groupLook')}</span><span class="badge">${t('roundDone', {n: g.round, m: S.rounds})}</span></div>
+    <div class="songcard"><span class="disc" aria-hidden="true">🎵</span><div><div class="muted">${t('was')}</div>
+      <div class="st">${esc(s.artist)} · ${esc(s.title)}</div><div class="sy">${s.year}</div></div></div>
+    <h2>${t('scoreboard')}</h2><div class="board">${rankRows(true)}</div></div>
+    <div class="foot"><button class="primary" data-a="next">${t('nextRound', {n: g.round + 1, name: esc(nextHost)})}</button></div>`;
 }
 
 function viewEnd() {
   const g = S.game, max = Math.max(...g.scores);
   const winners = g.names.filter((_, i) => g.scores[i] === max);
   const title = winners.length === 1 ? t('winOne', {name: esc(winners[0])}) : t('tie', {names: winners.map(esc).join(t('and'))});
-  return `<div class="hero stack"><span class="tag">${t('gameOver')}</span><h1>${title}</h1></div>
-    <div class="card">${rankRows(false)}</div>
-    <button class="primary" data-a="rematch">${t('rematch')}</button>
-    <button class="ghost" data-a="home">${t('home')}</button>`;
+  return `<div class="mid">
+    <div class="stack center end"><div class="trophy" aria-hidden="true">🏆</div><span class="tag">${t('gameOver')}</span><h1>${title}</h1></div>
+    <div class="board">${rankRows(false)}</div></div>
+    <div class="foot"><button class="primary" data-a="rematch">${t('rematch')}</button>
+    <button class="ghost" data-a="home">${t('home')}</button></div>`;
 }
 
 const $round = document.getElementById('roundApp');
