@@ -65,6 +65,18 @@ def candidates(song, artists, kaggle):
     return out
 
 
+def main_artist(song, channel):
+    """Wikidata mezcla a veces el intérprete original con los de versiones posteriores. Si hay varios,
+    se queda con el que aparece en el nombre del canal del vídeo; si no, con los dos primeros."""
+    perf = split(song["performers"])
+    if len(perf) > 1:
+        ch = norm(channel or "")
+        hit = [p for p in perf if norm(p) and norm(p) in ch]
+        if hit:
+            return " & ".join(hit[:2])
+    return " & ".join(perf[:2])
+
+
 def fame(s):
     """Wikipedias con artículo; las canciones de Eurovisión tienen artículo en muchas aunque nadie las
     recuerde, así que cuentan un tercio (Waterloo o Volare siguen entrando)."""
@@ -137,7 +149,7 @@ def main(check=None):
             stats["sin_video"] += 1
             return False
         seen.add(s["qid"])
-        chosen.append(dict(artist=" & ".join(split(s["performers"])[:2]), title=s["title"], year=s["year"],
+        chosen.append(dict(artist=main_artist(s, video[1]), title=s["title"], year=s["year"],
                            status="ok", genres="|".join(info["groups"]), wd_genres=info["wd_genres"],
                            yt_id=video[0], channel=video[1], kind=video[2], embed="ok", excluir="",
                            lang=info["lang"], country=info["country"], tier="latina" if info["latin"] else "",
