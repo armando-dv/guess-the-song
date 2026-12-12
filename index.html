@@ -14,10 +14,14 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-:root{--bg:#12111a;--surface:#1d1b2b;--surface2:#2c2942;--text:#f4f1ff;--muted:#a9a4c6;--accent:#ff5c8a;--accent2:#ffc857;--ok:#4ade80;--bad:#f87171;--r:16px}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(38px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+:root{--bg:#0e0d15;--surface:#1a1826;--surface2:#272439;--line:rgba(255,255,255,.07);--text:#f4f1ff;--muted:#a9a4c6;--accent:#ff5c8a;--accent2:#ffc857;--ok:#4ade80;--bad:#f87171;--r:20px;--ease-out:cubic-bezier(.23,1,.32,1);--pad:max(16px,env(safe-area-inset-left))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+/* Cada pantalla ocupa exactamente la altura visible (100dvh) y solo se desplaza su interior si no cabe. */
+.app{max-width:480px;margin:0 auto;height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) var(--pad)}
+.app::-webkit-scrollbar{display:none}
+.app>*{flex-shrink:0}
+button,.chip,.badge,.tag,summary{-webkit-user-select:none;user-select:none}
 h1{font-size:34px;line-height:1.05;margin:0;letter-spacing:-.5px}
 h2{font-size:19px;margin:6px 0 0}
 p{margin:0}
@@ -27,8 +31,9 @@ p{margin:0}
 .row.wrap{flex-wrap:wrap}
 .grow{flex:1}
 .stack{display:flex;flex-direction:column;gap:10px}
-button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:52px;padding:0 18px;background:var(--surface2);font-weight:600;cursor:pointer;touch-action:manipulation}
-button.primary{background:linear-gradient(135deg,var(--accent),#ff8a5c);color:#1a0b12}
+button{font:inherit;color:inherit;border:0;border-radius:16px;min-height:52px;padding:0 18px;background:var(--surface2);font-weight:650;cursor:pointer;touch-action:manipulation;transition:transform 140ms var(--ease-out),background-color 160ms ease,color 160ms ease,box-shadow 160ms ease,opacity 160ms ease}
+button:active:not(:disabled){transform:scale(.96)}
+button.primary{background:linear-gradient(135deg,var(--accent),#ff8a5c);color:#1a0b12;font-weight:750;min-height:56px;box-shadow:0 8px 24px -8px rgba(255,92,138,.55),inset 0 1px 0 rgba(255,255,255,.35)}
 button.ghost{background:transparent;border:1.5px solid var(--surface2)}
 button.small{min-height:40px;font-size:14px;padding:0 14px}
 button:disabled{opacity:.45}
@@ -46,7 +51,7 @@ h3{font-size:15px;margin:4px 0 -2px;color:var(--muted);font-weight:600}
 .tag{color:var(--accent2);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
 .big{font-size:26px;font-weight:800;line-height:1.1}
 .app[hidden]{display:none}
-#ver{position:fixed;right:8px;bottom:6px;font-size:11px;color:#8a8799;opacity:.8;pointer-events:none}
+#ver{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));font-size:10px;color:#8a8799;opacity:.6;pointer-events:none}
 .stage{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:16/9;min-height:220px;width:100%}
 .stage iframe{width:100%;height:100%;border:0;display:block}
 #ytbox{width:100%;height:100%}
@@ -217,7 +222,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.12';
+const VERSION = '0.13';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -686,7 +691,7 @@ function render() {
     const v = {home: viewHome, setup: viewSetup, handoff: viewHandoff, board: viewBoard, end: viewEnd}[S.screen];
     $app.innerHTML = v();
   }
-  window.scrollTo(0, 0);
+  $app.scrollTop = 0; $round.scrollTop = 0;
 }
 
 // ---------- acciones ----------
