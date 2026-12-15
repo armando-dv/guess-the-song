@@ -217,7 +217,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.13';
+const VERSION = '0.18';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
