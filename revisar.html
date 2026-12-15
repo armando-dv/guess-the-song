@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revisar vídeos</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12111a">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#12111a;--surface:#1d1b2b;--surface2:#2c2942;--text:#f4f1ff;--muted:#a9a4c6;--accent:#ff5c8a;--accent2:#ffc857;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;--r:16px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) 14px max(30px,env(safe-area-inset-bottom))}
+h1{font-size:20px;margin:0}
+.muted{color:var(--muted);font-size:14px}
+.card{background:var(--surface);border-radius:var(--r);padding:14px}
+.row{display:flex;gap:8px;align-items:center}
+.wrap{flex-wrap:wrap}
+.grow{flex:1}
+button,select{font:inherit;color:inherit;border:0;border-radius:12px;min-height:48px;padding:0 14px;background:var(--surface2);font-weight:600;cursor:pointer;touch-action:manipulation}
+select{min-height:40px;font-size:14px}
+button.small{min-height:40px;font-size:14px;padding:0 12px}
+button:disabled{opacity:.4}
+button[aria-pressed=true]{outline:3px solid var(--text);outline-offset:-3px}
+.b-ok{background:#1f5f3a}.b-cambiar{background:#7a5a12}.b-excluir{background:#7a2330}
+.big3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.big3 button{min-height:60px;padding:0 6px;font-size:15px}
+input[type=text]{width:100%;min-height:44px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--bg);color:var(--text);font:inherit;padding:0 12px}
+.stage{background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:16/9;width:100%}
+.stage iframe,#ytbox{width:100%;height:100%;border:0;display:block}
+.song{font-size:20px;font-weight:800;line-height:1.15}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;background:var(--surface2)}
+.m-ok{background:var(--ok);color:#06210f}.m-cambiar{background:var(--warn);color:#2a1d00}.m-excluir{background:var(--bad);color:#2a0508}
+.chan-topic{color:var(--ok)}.chan-otro{color:var(--warn)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--surface2);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+details summary{cursor:pointer;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <div class="row"><h1 class="grow">Revisar vídeos</h1><span class="muted" id="count"></span></div>
+  <div class="row wrap">
+    <select id="order" aria-label="Orden">
+      <option value="dudosas">Dudosas primero</option>
+      <option value="anio">Por año</option>
+    </select>
+    <select id="show" aria-label="Mostrar">
+      <option value="todas">Todas</option>
+      <option value="pendientes">Sin revisar</option>
+      <option value="marcadas">Marcadas</option>
+      <option value="cambiar">Buscar otro vídeo</option>
+      <option value="excluir">Quitadas</option>
+    </select>
+  </div>
+  <div class="stage"><div id="ytbox"></div></div>
+  <div class="card" id="info"></div>
+  <div class="big3">
+    <button class="b-ok" data-a="mark" data-v="ok">Bien</button>
+    <button class="b-cambiar" data-a="mark" data-v="cambiar">Buscar otro vídeo</button>
+    <button class="b-excluir" data-a="mark" data-v="excluir">Quitar canción</button>
+  </div>
+  <div class="row">
+    <button class="grow" data-a="prev">‹ Anterior</button>
+    <button class="grow" data-a="next">Siguiente ›</button>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:8px">
+    <div class="row wrap">
+      <button class="small" data-a="start">Empieza aquí</button>
+      <button class="small" data-a="tryStart">Probar inicio</button>
+      <button class="small" data-a="clearStart">Quitar inicio</button>
+    </div>
+    <input type="text" id="nota" placeholder="Nota (opcional): p. ej. es en directo" maxlength="200">
+    <button class="small" data-a="unmark">Borrar mi marca de esta canción</button>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:8px">
+    <div class="muted" id="summary"></div>
+    <div class="row wrap">
+      <button class="small" data-a="export">Exportar marcas</button>
+      <button class="small" data-a="copy">Copiar marcas</button>
+      <button class="small" data-a="import">Importar marcas</button>
+    </div>
+    <details><summary>Cómo funciona</summary>
+      <p class="muted">Cada toque se guarda al momento en este navegador, así que puedes cerrar y volver. Si vuelves a marcar una canción, la marca nueva sustituye a la anterior. «Empieza aquí» guarda el segundo en el que está el vídeo. Para pasarme las marcas, pulsa «Exportar marcas» y súbeme el archivo. Exporta de vez en cuando: si borras los datos del navegador, las marcas se pierden. «Importar marcas» las recupera desde un archivo exportado.</p>
+    </details>
+  </div>
+  <input type="file" id="file" accept=".csv,text/csv" hidden>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+// Pantalla privada para revisar los vídeos del catálogo (no se enlaza desde el juego).
+// Las marcas viven en localStorage (clave KEY) y se exportan como CSV para catalog/import_marks.py.
+const KEY = 'revisar.marcas.v1', POS = 'revisar.pos.v1', OPTS = 'revisar.opts.v1';
+const COLS = ['yt_id', 'accion', 'inicio', 'nota', 'artist', 'title', 'year', 'marcado'];
+const LABEL = {ok: 'Bien', cambiar: 'Buscar otro vídeo', excluir: 'Quitar'};
+let SONGS = [], CHANNELS = {}, LIST = [], idx = 0, yt = null, ytReady = false, curId = null;
+
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('No se ha podido guardar'); return false; } }
+let MARKS = load(KEY, {});
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); }
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+
+// 0 = canal "- Topic" (audio de estudio), 1 = Vevo o canal con el nombre del artista, 2 = otro canal (más dudoso).
+function chanKind(s) {
+  const c = CHANNELS[s.id] || '';
+  if (/ - topic$/i.test(c)) return 0;
+  if (/vevo/i.test(c)) return 1;
+  const a = norm(s.a).replace(/^the/, ''), n = norm(c);
+  if (a && n && (n.includes(a.slice(0, 8)) || a.includes(n))) return 1;
+  return 2;
+}
+function fmt(t) { t = Math.round(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+
+function buildList() {
+  const opts = {order: $('#order').value, show: $('#show').value};
+  store(OPTS, opts);
+  const byId = new Map(SONGS.map(s => [s.id, s]));
+  // Las canciones marcadas que ya no están en songs.json (quitadas o cambiadas) siguen apareciendo.
+  for (const id in MARKS) if (!byId.has(id)) { const m = MARKS[id]; byId.set(id, {id, a: m.artist, t: m.title, y: Number(m.year) || 0, gone: true}); }
+  let all = [...byId.values()];
+  const f = {todas: () => true, pendientes: s => !MARKS[s.id], marcadas: s => !!MARKS[s.id],
+    cambiar: s => (MARKS[s.id] || {}).accion === 'cambiar', excluir: s => (MARKS[s.id] || {}).accion === 'excluir'}[opts.show];
+  all = all.filter(f);
+  all.sort((p, q) => (opts.order === 'dudosas' ? chanKind(q) - chanKind(p) : 0) || (p.y - q.y) || String(p.a).localeCompare(q.a) || String(p.t).localeCompare(q.t));
+  const keep = LIST[idx] && LIST[idx].id;
+  LIST = all;
+  const i = keep ? LIST.findIndex(s => s.id === keep) : -1;
+  idx = i >= 0 ? i : Math.min(load(POS, {}).idx || 0, Math.max(0, LIST.length - 1));
+}
+
+function cur() { return LIST[idx]; }
+function render() {
+  const s = cur(), n = Object.keys(MARKS).length;
+  const c = {ok: 0, cambiar: 0, excluir: 0};
+  for (const id in MARKS) if (c[MARKS[id].accion] != null) c[MARKS[id].accion]++;
+  $('#count').textContent = LIST.length ? (idx + 1) + ' / ' + LIST.length : '0 / 0';
+  $('#summary').textContent = `Marcadas: ${n} de ${SONGS.length} (bien ${c.ok}, buscar otro ${c.cambiar}, quitar ${c.excluir}).`;
+  document.querySelectorAll('[data-a=prev]').forEach(b => b.disabled = idx <= 0);
+  document.querySelectorAll('[data-a=next]').forEach(b => b.disabled = idx >= LIST.length - 1);
+  if (!s) { $('#info').innerHTML = '<span class="muted">No hay canciones en esta lista.</span>'; return; }
+  const m = MARKS[s.id] || {};
+  const k = chanKind(s), chan = CHANNELS[s.id] || '(canal desconocido)';
+  $('#info').innerHTML = `<div class="song">${esc(s.a)} · ${esc(s.t)}</div>
+    <div class="row wrap" style="margin-top:6px"><span class="badge">${esc(s.y || '?')}</span>
+    ${m.accion ? `<span class="badge m-${m.accion}">${LABEL[m.accion]}</span>` : '<span class="badge">Sin revisar</span>'}
+    ${m.inicio ? `<span class="badge">Inicio ${fmt(m.inicio)}</span>` : ''}
+    ${s.gone ? '<span class="badge">Ya no está en el juego</span>' : ''}</div>
+    <div class="muted" style="margin-top:6px">Canal: <span class="${k === 0 ? 'chan-topic' : k === 2 ? 'chan-otro' : ''}">${esc(chan)}</span> · <a style="color:inherit" href="https://www.youtube.com/watch?v=${esc(s.id)}" target="_blank" rel="noopener">${esc(s.id)}</a></div>`;
+  document.querySelectorAll('[data-a=mark]').forEach(b => b.setAttribute('aria-pressed', String(m.accion === b.dataset.v)));
+  $('#nota').value = m.nota || '';
+  store(POS, {idx, id: s.id});
+  cue();
+}
+
+// ---------- reproductor ----------
+function cue() {
+  const s = cur();
+  if (!s || !yt || !ytReady || curId === s.id) return;
+  curId = s.id;
+  const m = MARKS[s.id] || {};
+  try { yt.cueVideoById({videoId: s.id, startSeconds: m.inicio || 0}); } catch (e) {}
+}
+function initYT() {
+  window.onYouTubeIframeAPIReady = () => {
+    const vars = {playsinline: 1, rel: 0, hl: 'es'};
+    if (/^https?:/.test(location.protocol)) vars.origin = location.origin;
+    yt = new YT.Player('ytbox', {width: '100%', height: '100%', playerVars: vars,
+      events: {onReady: () => { ytReady = true; cue(); }}});
+  };
+  const sc = document.createElement('script');
+  sc.src = 'https://www.youtube.com/iframe_api';
+  sc.onerror = () => toast('No se ha podido cargar YouTube');
+  document.head.appendChild(sc);
+}
+
+// ---------- marcas ----------
+function setMark(patch) {
+  const s = cur(); if (!s) return;
+  const m = Object.assign({}, MARKS[s.id] || {}, patch, {artist: s.a, title: s.t, year: s.y, marcado: new Date().toISOString()});
+  MARKS[s.id] = m;
+  store(KEY, MARKS);
+}
+function go(d) {
+  const n = idx + d;
+  if (n < 0 || n >= LIST.length) return;
+  idx = n; render();
+}
+function mark(v) {
+  setMark({accion: v, nota: $('#nota').value.trim()});
+  toast(LABEL[v] + ': guardado');
+  const show = $('#show').value;
+  if (show !== 'todas') { buildList(); render(); return; }   // la canción puede salir de la lista filtrada
+  if (idx < LIST.length - 1) go(1); else render();
+}
+function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCSV() {
+  const rows = Object.keys(MARKS).sort().map(id => COLS.map(c => csvCell(c === 'yt_id' ? id : MARKS[id][c])).join(','));
+  return COLS.join(',') + '\n' + rows.join('\n') + (rows.length ? '\n' : '');
+}
+function parseCSV(text) {
+  const rows = [], re = /("([^"]|"")*"|[^,\n\r]*)(,|\r?\n|$)/g;
+  let row = [], m;
+  while ((m = re.exec(text)) && m[0] !== '') {
+    let v = m[1]; if (v[0] === '"') v = v.slice(1, -1).replace(/""/g, '"');
+    row.push(v);
+    if (m[3] !== ',') { rows.push(row); row = []; }
+  }
+  if (row.length) rows.push(row);
+  const head = rows.shift() || [];
+  return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), r[i] || ''])));
+}
+function importCSV(text) {
+  let n = 0;
+  for (const r of parseCSV(text)) {
+    if (!/^[\w-]{11}$/.test(r.yt_id || '')) continue;
+    const old = MARKS[r.yt_id];
+    if (old && old.marcado && r.marcado && old.marcado > r.marcado) continue;   // gana la marca más reciente
+    MARKS[r.yt_id] = {accion: r.accion || '', inicio: Number(r.inicio) || 0, nota: r.nota || '', artist: r.artist, title: r.title, year: r.year, marcado: r.marcado || ''};
+    n++;
+  }
+  store(KEY, MARKS); buildList(); render();
+  toast(n + ' marcas importadas');
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, s = cur();
+  if (a === 'prev') go(-1);
+  else if (a === 'next') go(1);
+  else if (a === 'mark') mark(b.dataset.v);
+  else if (a === 'start') {
+    if (!yt || !ytReady || !s) return;
+    const t = Math.max(0, Math.floor(yt.getCurrentTime() || 0));
+    setMark({inicio: t}); render(); toast('Inicio en ' + fmt(t));
+  } else if (a === 'tryStart') {
+    if (!yt || !ytReady || !s) return;
+    yt.seekTo((MARKS[s.id] || {}).inicio || 0, true); yt.playVideo();
+  } else if (a === 'clearStart') { if (s && MARKS[s.id]) { setMark({inicio: 0}); render(); } }
+  else if (a === 'unmark') {
+    if (s && MARKS[s.id]) { delete MARKS[s.id]; store(KEY, MARKS); toast('Marca borrada'); render(); }
+  } else if (a === 'export') {
+    const blob = new Blob([toCSV()], {type: 'text/csv'});
+    const l = document.createElement('a');
+    l.href = URL.createObjectURL(blob);
+    l.download = 'marcas-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.csv';
+    document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(l.href), 5000);
+  } else if (a === 'copy') {
+    navigator.clipboard.writeText(toCSV()).then(() => toast('Copiado'), () => toast('No se ha podido copiar'));
+  } else if (a === 'import') $('#file').click();
+});
+$('#file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(importCSV); e.target.value = '';
+});
+$('#nota').addEventListener('change', () => { const s = cur(); if (s && MARKS[s.id]) { setMark({nota: $('#nota').value.trim()}); toast('Nota guardada'); } });
+['order', 'show'].forEach(id => $('#' + id).addEventListener('change', () => { idx = 0; LIST = []; buildList(); render(); }));
+
+// ---------- arranque ----------
+(function start() {
+  const o = load(OPTS, {});
+  if (o.order) $('#order').value = o.order;
+  if (o.show) $('#show').value = o.show;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const getJSON = u => fetch(u, {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  Promise.all([getJSON('songs.json'), getJSON('catalog/cache/yt_oembed.json').catch(() => ({}))]).then(([d, ch]) => {
+    SONGS = (d && d.songs || []).filter(x => x && /^[\w-]{11}$/.test(x.id));
+    for (const id in ch) CHANNELS[id] = (ch[id] || [])[1] || '';
+    const p = load(POS, {});
+    buildList();
+    if (p.id) { const i = LIST.findIndex(s => s.id === p.id); if (i >= 0) idx = i; }
+    render(); initYT();
+  }).catch(() => { $('#info').textContent = 'No se ha podido cargar songs.json.'; });
+})();
+</script>
+</body>
+</html>

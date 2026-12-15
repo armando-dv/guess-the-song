@@ -217,7 +217,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.12';
+const VERSION = '0.13';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -263,7 +263,7 @@ function loadCatalog() {
   if (!window.fetch) return;
   fetch('songs.json', {cache: 'no-cache'}).then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => {
     const list = (d && d.songs || []).filter(x => x && /^[\w-]{11}$/.test(x.id) && x.a && x.t && x.y)
-      .map(x => ({id: x.id, artist: String(x.a), title: String(x.t), year: Number(x.y), g: Array.isArray(x.g) ? x.g : [], l: x.l || ''}));
+      .map(x => ({id: x.id, artist: String(x.a), title: String(x.t), year: Number(x.y), g: Array.isArray(x.g) ? x.g : [], l: x.l || '', s: Math.max(0, Math.floor(Number(x.s) || 0))}));
     if (list.length < MIN_SONGS) return;
     CATALOG = list; CATALOG_JSON = true;
     if (S.screen === 'home' || S.screen === 'setup') render();
@@ -374,6 +374,9 @@ function simHTML(s) {
 // Un único reproductor que se crea al empezar la partida y se reutiliza en todas las rondas:
 // cada canción nueva se carga con cueVideoById (sin volver a arrancar el iframe).
 let yt = null, ytReady = false, ytCreating = false, ytWanted = null, ytCued = null, ytLoading = null, mountToken = 0;
+// Segundo de inicio de la canción actual (campo "s" de songs.json, marcado a mano en revisar.html).
+const ytStart = () => (S.game && song() && song().id === ytWanted && song().s) || 0;
+const ytVid = id => ({videoId: id, startSeconds: id === ytWanted ? ytStart() : 0});
 function loadYT() {
   if (ytLoading) return ytLoading;
   ytLoading = new Promise((resolve, reject) => {
@@ -410,7 +413,7 @@ function prime() {
   const g = S.game;
   if (!g || S.screen !== 'round' || S.player !== 'yt' || g.primed || !yt || !ytReady || !ytWanted) return;
   g.primed = 'loading'; updateControls();      // el botón Reproducir queda desactivado hasta que termine la carga
-  try { yt.mute(); ytCued = ytWanted; yt.loadVideoById(ytWanted); } catch (e) { finishPrime(); return; }
+  try { yt.mute(); ytCued = ytWanted; yt.loadVideoById(ytVid(ytWanted)); } catch (e) { finishPrime(); return; }
   clearTimeout(primeTimer);
   primeTimer = setTimeout(() => {
     if (S.game && S.game.primed === 'loading') { try { yt.pauseVideo(); } catch (e) {} finishPrime(); }
@@ -426,6 +429,7 @@ function createYT() {
     if (token !== mountToken) return;
     const vars = {playsinline: 1, rel: 0, fs: 1};
     vars.hl = LANG;
+    if (ytStart()) vars.start = ytStart();
     if (/^https?:/.test(location.protocol)) vars.origin = location.origin;
     ytCued = ytWanted;
     yt = new YT.Player('ytbox', {
@@ -434,7 +438,7 @@ function createYT() {
         onReady: () => {
           if (token !== mountToken) return;
           ytReady = true; ytCreating = false; setNote('');
-          if (ytWanted && ytWanted !== ytCued) { ytCued = ytWanted; yt.cueVideoById(ytWanted); }
+          if (ytWanted && ytWanted !== ytCued) { ytCued = ytWanted; yt.cueVideoById(ytVid(ytWanted)); }
           prime(); updateControls();
         },
         onAutoplayBlocked: () => { if (token === mountToken && S.game && S.game.primed === 'loading') finishPrime(); },
@@ -443,7 +447,7 @@ function createYT() {
           const g = S.game;
           if (g.primed === 'loading') {
             if (e.data === 1) { try { yt.pauseVideo(); } catch (x) {} return; }
-            if (e.data === 2) { try { yt.seekTo(0, true); } catch (x) {} finishPrime(); return; }
+            if (e.data === 2) { try { yt.seekTo(ytStart(), true); } catch (x) {} finishPrime(); return; }
             return;
           }
           g.playing = e.data === 1;
@@ -474,7 +478,7 @@ function showSong() {
   if (S.player === 'sim') { destroyYT(); stage.innerHTML = simHTML(s); return; }
   simStop(); sim.pos = 0;
   ytWanted = s.id;
-  if (yt && ytReady) { if (ytCued !== s.id) { ytCued = s.id; yt.cueVideoById(s.id); } prime(); return; }
+  if (yt && ytReady) { if (ytCued !== s.id) { ytCued = s.id; yt.cueVideoById(ytVid(s.id)); } prime(); return; }
   if (ytCreating) { setNote(t('ytLoading')); return; }
   createYT();
 }

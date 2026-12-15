@@ -4,3 +4,5 @@ Ejecutar desde la raíz del repositorio, una a una: `python3 tests/test_timer.py
 `test_catalog.py` no necesita Playwright: prueba el generador del catálogo sin red.
 Las capturas de pantalla se guardan en /tmp. `test_repo.py` comprueba también la versión (VERSION) del juego.
 `test_filters.py` sirve la página con un servidor local para probar los filtros con un songs.json de prueba.
+`test_review.py` prueba la pantalla revisar.html (marcas, inicio, exportar/importar) y el segundo de inicio en el juego.
+`test_marks.py` (sin Playwright) prueba import_marks.py y build_songs.py con marcas.

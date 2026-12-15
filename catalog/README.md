@@ -9,12 +9,23 @@ unos 15-30 minutos; se lanza a mano o cambiando `trigger.txt`).
 2. `select_songs.py`: elige las 215 canciones más famosas de cada década (60s a 2020s) más 50 latinas,
    comprueba los vídeos con YouTube oEmbed (caché en `cache/yt_oembed.json`) y escribe `out/catalog.csv`
    y `out/report.md` (con las menos famosas de cada década, para revisarlas).
-3. `build_songs.py`: aplica las correcciones a mano de `overrides.csv` (yt_id, accion = incluir/excluir,
-   year, genres, lang, nota) y escribe `songs.json` en la raíz, que es lo que carga el juego.
+3. `build_songs.py`: aplica las correcciones a mano de `overrides.csv` (yt_id, accion = incluir/excluir/cambiar/ok,
+   year, genres, lang, inicio, nota) y escribe `songs.json` en la raíz, que es lo que carga el juego. Lo marcado
+   «cambiar» sale del juego y se apunta en `out/cambiar.csv` (hay que buscarle otro vídeo). `inicio` es el
+   segundo en el que empieza a sonar la canción (campo `s` de songs.json).
 4. `check_links.py` (flujo "Comprobar enlaces de vídeo", cada lunes a las 6:00 UTC o a mano): pregunta
    a oEmbed por cada vídeo de `songs.json`, apunta los caídos en `out/caidos.csv`, regenera `songs.json`
    sin ellos y deja el informe en `out/enlaces.md`. Para quitar la comprobación semanal, borrar el bloque
    `schedule` de `.github/workflows/links.yml`.
+
+## Revisión a mano de los vídeos
+1. Abrir `revisar.html` (https://armando-dv.github.io/guess-the-song/revisar.html; no se enlaza desde el juego).
+   Por cada vídeo: «Bien», «Buscar otro vídeo» o «Quitar canción», y «Empieza aquí» para guardar el segundo
+   de inicio. Las marcas se guardan en el navegador (localStorage) y la última marca de cada vídeo sustituye
+   a la anterior. «Dudosas primero» pone delante los canales que no son «- Topic», Vevo ni del artista.
+2. «Exportar marcas» descarga un CSV (yt_id, accion, inicio, nota, artist, title, year, marcado).
+3. `python3 catalog/import_marks.py marcas.csv` lo pasa a `catalog/overrides.csv` (sobrescribe accion, inicio
+   y nota de esos vídeos) y `cd catalog && python3 build_songs.py out/catalog.csv ../songs.json` regenera el juego.
 
 ## Reglas decididas
 - Fama: número de Wikipedias con artículo sobre la canción. Las de Eurovisión cuentan un tercio.

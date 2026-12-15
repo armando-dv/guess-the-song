@@ -12,5 +12,5 @@ Lista de tareas aplazadas. Las decisiones tomadas están en el GDD.
 - [ ] Revisar las canciones en las que Wikidata mezcla el intérprete original con versiones.
 
 ## Juego
-- [ ] Segundo de inicio por canción, para que el tiempo caiga en el estribillo (idea del GDD).
+- [x] Segundo de inicio por canción (campo `s` de songs.json; se marca en revisar.html).
 - [ ] Atajo de puntuación («nadie ha acertado» / «todo bien») para no marcar 24 casillas con 8 jugadores.
