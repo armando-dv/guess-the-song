@@ -35,6 +35,10 @@ input[type=text]{width:100%;min-height:44px;border-radius:12px;border:1.5px soli
 .chan-topic{color:var(--ok)}.chan-otro{color:var(--warn)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--surface2);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
+.cand{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--surface2);padding-top:8px}
+.cand b{font-size:14px}
+.motivo{color:var(--warn);font-size:14px;font-weight:600}
+input.yr{width:110px}
 details summary{cursor:pointer;color:var(--muted);font-size:14px}
 </style>
 </head>
@@ -65,12 +69,15 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
     <button class="grow" data-a="prev">‹ Anterior</button>
     <button class="grow" data-a="next">Siguiente ›</button>
   </div>
+  <div class="card" id="cands" style="display:flex;flex-direction:column;gap:8px"></div>
   <div class="card" style="display:flex;flex-direction:column;gap:8px">
     <div class="row wrap">
       <button class="small" data-a="start">Empieza aquí</button>
       <button class="small" data-a="tryStart">Probar inicio</button>
       <button class="small" data-a="clearStart">Quitar inicio</button>
     </div>
+    <div class="row"><input type="text" id="anio" class="yr" inputmode="numeric" maxlength="4" placeholder="Año"><span class="muted grow">Año correcto (si el del catálogo está mal)</span></div>
+    <div class="row"><input type="text" id="otro" placeholder="Otro vídeo: pega el enlace de YouTube"><button class="small" data-a="tryOther">Probar</button><button class="small" data-a="useOther">Usar</button></div>
     <input type="text" id="nota" placeholder="Nota (opcional): p. ej. es en directo" maxlength="200">
     <button class="small" data-a="unmark">Borrar mi marca de esta canción</button>
   </div>
@@ -82,7 +89,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
       <button class="small" data-a="import">Importar marcas</button>
     </div>
     <details><summary>Cómo funciona</summary>
-      <p class="muted">Cada toque se guarda al momento en este navegador, así que puedes cerrar y volver. Si vuelves a marcar una canción, la marca nueva sustituye a la anterior. «Empieza aquí» guarda el segundo en el que está el vídeo. Para pasarme las marcas, pulsa «Exportar marcas» y súbeme el archivo. Exporta de vez en cuando: si borras los datos del navegador, las marcas se pierden. «Importar marcas» las recupera desde un archivo exportado.</p>
+      <p class="muted">Cada toque se guarda al momento en este navegador, así que puedes cerrar y volver. Si vuelves a marcar una canción, la marca nueva sustituye a la anterior. «Empieza aquí» guarda el segundo en el que está el vídeo. Si hay «Alternativas encontradas», «Probar» las pone en el reproductor y «Usar este» cambia el vídeo de la canción (también puedes pegar un enlace en «Otro vídeo»). «Año correcto» corrige el año del catálogo. Para pasarme las marcas, pulsa «Exportar marcas» y súbeme el archivo. Exporta de vez en cuando: si borras los datos del navegador, las marcas se pierden. «Importar marcas» las recupera desde un archivo exportado.</p>
     </details>
   </div>
   <input type="file" id="file" accept=".csv,text/csv" hidden>
@@ -93,8 +100,11 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 // Pantalla privada para revisar los vídeos del catálogo (no se enlaza desde el juego).
 // Las marcas viven en localStorage (clave KEY) y se exportan como CSV para catalog/import_marks.py.
 const KEY = 'revisar.marcas.v1', POS = 'revisar.pos.v1', OPTS = 'revisar.opts.v1';
-const COLS = ['yt_id', 'accion', 'inicio', 'nota', 'artist', 'title', 'year', 'marcado'];
+const COLS = ['yt_id', 'accion', 'inicio', 'nuevo_id', 'anio', 'nota', 'artist', 'title', 'year', 'marcado'];
 const LABEL = {ok: 'Bien', cambiar: 'Buscar otro vídeo', excluir: 'Quitar'};
+let DUDAS = {}, DUDA_ORDER = {}, CANDS = {};   // de catalog/out/yt_dudas.csv y yt_candidatos.csv (flujo de la API de YouTube)
+const ytId = v => { v = String(v || '').trim(); const m = v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(v) ? v : ''); };
+const playId = s => (MARKS[s.id] || {}).nuevo_id || s.id;   // el vídeo que suena: el nuevo si se ha elegido otro
 let SONGS = [], CHANNELS = {}, LIST = [], idx = 0, yt = null, ytReady = false, curId = null;
 
 function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -126,7 +136,8 @@ function buildList() {
   const f = {todas: () => true, pendientes: s => !MARKS[s.id], marcadas: s => !!MARKS[s.id],
     cambiar: s => (MARKS[s.id] || {}).accion === 'cambiar', excluir: s => (MARKS[s.id] || {}).accion === 'excluir'}[opts.show];
   all = all.filter(f);
-  all.sort((p, q) => (opts.order === 'dudosas' ? chanKind(q) - chanKind(p) : 0) || (p.y - q.y) || String(p.a).localeCompare(q.a) || String(p.t).localeCompare(q.t));
+  const dr = s => s.id in DUDA_ORDER ? DUDA_ORDER[s.id] : 1e6 + (2 - chanKind(s));
+  all.sort((p, q) => (opts.order === 'dudosas' ? dr(p) - dr(q) : 0) || (p.y - q.y) || String(p.a).localeCompare(q.a) || String(p.t).localeCompare(q.t));
   const keep = LIST[idx] && LIST[idx].id;
   LIST = all;
   const i = keep ? LIST.findIndex(s => s.id === keep) : -1;
@@ -150,7 +161,17 @@ function render() {
     ${m.accion ? `<span class="badge m-${m.accion}">${LABEL[m.accion]}</span>` : '<span class="badge">Sin revisar</span>'}
     ${m.inicio ? `<span class="badge">Inicio ${fmt(m.inicio)}</span>` : ''}
     ${s.gone ? '<span class="badge">Ya no está en el juego</span>' : ''}</div>
-    <div class="muted" style="margin-top:6px">Canal: <span class="${k === 0 ? 'chan-topic' : k === 2 ? 'chan-otro' : ''}">${esc(chan)}</span> · <a style="color:inherit" href="https://www.youtube.com/watch?v=${esc(s.id)}" target="_blank" rel="noopener">${esc(s.id)}</a></div>`;
+    ${DUDAS[s.id] ? `<div class="motivo" style="margin-top:6px">Dudosa: ${esc(DUDAS[s.id].motivo)}</div><div class="muted">Vídeo: ${esc(DUDAS[s.id].video_title)}</div>` : ''}
+    ${m.anio ? `<div class="muted">Año corregido: <b>${esc(m.anio)}</b></div>` : ''}
+    ${m.nuevo_id ? `<div class="muted">Usando otro vídeo: <b>${esc(m.nuevo_id)}</b> (el original era ${esc(s.id)})</div>` : ''}
+    <div class="muted" style="margin-top:6px">Canal: <span class="${k === 0 ? 'chan-topic' : k === 2 ? 'chan-otro' : ''}">${esc(chan)}</span> · <a style="color:inherit" href="https://www.youtube.com/watch?v=${esc(playId(s))}" target="_blank" rel="noopener">${esc(playId(s))}</a></div>`;
+  const cs = CANDS[s.id] || [];
+  $('#cands').style.display = cs.length ? 'flex' : 'none';
+  $('#cands').innerHTML = cs.length ? '<b>Alternativas encontradas</b>' + cs.map((c, i) => `<div class="cand">
+    <div><b>${esc(c.cand_title)}</b><br><span class="muted">${esc(c.cand_channel)} · ${fmt(Number(c.cand_dur) || 0)}${m.nuevo_id === c.cand_id ? ' · <span class="badge m-ok">En uso</span>' : ''}</span></div>
+    <div class="row"><button class="small" data-a="tryCand" data-i="${i}">Probar</button><button class="small" data-a="useCand" data-i="${i}">Usar este</button></div></div>`).join('') : '';
+  $('#anio').value = m.anio || '';
+  $('#otro').value = '';
   document.querySelectorAll('[data-a=mark]').forEach(b => b.setAttribute('aria-pressed', String(m.accion === b.dataset.v)));
   $('#nota').value = m.nota || '';
   store(POS, {idx, id: s.id});
@@ -160,10 +181,10 @@ function render() {
 // ---------- reproductor ----------
 function cue() {
   const s = cur();
-  if (!s || !yt || !ytReady || curId === s.id) return;
-  curId = s.id;
+  if (!s || !yt || !ytReady || curId === playId(s)) return;
+  curId = playId(s);
   const m = MARKS[s.id] || {};
-  try { yt.cueVideoById({videoId: s.id, startSeconds: m.inicio || 0}); } catch (e) {}
+  try { yt.cueVideoById({videoId: curId, startSeconds: m.inicio || 0}); } catch (e) {}
 }
 function initYT() {
   window.onYouTubeIframeAPIReady = () => {
@@ -191,11 +212,19 @@ function go(d) {
   idx = n; render();
 }
 function mark(v) {
-  setMark({accion: v, nota: $('#nota').value.trim()});
+  setMark({accion: v, nota: $('#nota').value.trim(), anio: yearVal()});
   toast(LABEL[v] + ': guardado');
   const show = $('#show').value;
   if (show !== 'todas') { buildList(); render(); return; }   // la canción puede salir de la lista filtrada
   if (idx < LIST.length - 1) go(1); else render();
+}
+function yearVal() { const y = $('#anio').value.trim(); return /^(19|20)\d\d$/.test(y) ? y : ''; }
+function tryVideo(id) { if (!id || !yt || !ytReady) return toast('Enlace no válido'); curId = id; yt.loadVideoById({videoId: id, startSeconds: 0}); }
+function useVideo(id) {
+  if (!id) return toast('Enlace no válido');
+  // Elegir otro vídeo cuenta como «Bien» con ese vídeo; el segundo de inicio se borra porque era del vídeo anterior.
+  setMark({accion: 'ok', nuevo_id: id, inicio: 0, nota: $('#nota').value.trim(), anio: yearVal()});
+  curId = null; render(); toast('Vídeo cambiado: guardado');
 }
 function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function toCSV() {
@@ -220,7 +249,7 @@ function importCSV(text) {
     if (!/^[\w-]{11}$/.test(r.yt_id || '')) continue;
     const old = MARKS[r.yt_id];
     if (old && old.marcado && r.marcado && old.marcado > r.marcado) continue;   // gana la marca más reciente
-    MARKS[r.yt_id] = {accion: r.accion || '', inicio: Number(r.inicio) || 0, nota: r.nota || '', artist: r.artist, title: r.title, year: r.year, marcado: r.marcado || ''};
+    MARKS[r.yt_id] = {accion: r.accion || '', inicio: Number(r.inicio) || 0, nuevo_id: ytId(r.nuevo_id), anio: r.anio || '', nota: r.nota || '', artist: r.artist, title: r.title, year: r.year, marcado: r.marcado || ''};
     n++;
   }
   store(KEY, MARKS); buildList(); render();
@@ -253,12 +282,18 @@ document.addEventListener('click', e => {
   } else if (a === 'copy') {
     navigator.clipboard.writeText(toCSV()).then(() => toast('Copiado'), () => toast('No se ha podido copiar'));
   } else if (a === 'import') $('#file').click();
+  else if (a === 'tryCand') tryVideo((CANDS[s.id] || [])[b.dataset.i].cand_id);
+  else if (a === 'useCand') useVideo((CANDS[s.id] || [])[b.dataset.i].cand_id);
+  else if (a === 'tryOther') tryVideo(ytId($('#otro').value));
+  else if (a === 'useOther') useVideo(ytId($('#otro').value));
 });
 $('#file').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   f.text().then(importCSV); e.target.value = '';
 });
-$('#nota').addEventListener('change', () => { const s = cur(); if (s && MARKS[s.id]) { setMark({nota: $('#nota').value.trim()}); toast('Nota guardada'); } });
+// La nota y el año se guardan al salir del campo, aunque la canción no tenga marca todavía.
+$('#nota').addEventListener('change', () => { const s = cur(); if (s) { setMark({nota: $('#nota').value.trim()}); toast('Nota guardada'); } });
+$('#anio').addEventListener('change', () => { const s = cur(); if (!s) return; const y = yearVal(); if ($('#anio').value.trim() && !y) return toast('Año no válido'); setMark({anio: y}); render(); toast(y ? 'Año guardado' : 'Año borrado'); });
 ['order', 'show'].forEach(id => $('#' + id).addEventListener('change', () => { idx = 0; LIST = []; buildList(); render(); }));
 
 // ---------- arranque ----------
@@ -268,7 +303,11 @@ $('#nota').addEventListener('change', () => { const s = cur(); if (s && MARKS[s.
   if (o.show) $('#show').value = o.show;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   const getJSON = u => fetch(u, {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject(r.status));
-  Promise.all([getJSON('songs.json'), getJSON('catalog/cache/yt_oembed.json').catch(() => ({}))]).then(([d, ch]) => {
+  const getCSV = u => fetch(u, {cache: 'no-cache'}).then(r => r.ok ? r.text() : '').then(parseCSV).catch(() => []);
+  Promise.all([getJSON('songs.json'), getJSON('catalog/cache/yt_oembed.json').catch(() => ({})),
+    getCSV('catalog/out/yt_dudas.csv'), getCSV('catalog/out/yt_candidatos.csv')]).then(([d, ch, du, ca]) => {
+    du.forEach((r, i) => { DUDAS[r.yt_id] = r; DUDA_ORDER[r.yt_id] = i; });
+    ca.forEach(r => (CANDS[r.yt_id] = CANDS[r.yt_id] || []).push(r));
     SONGS = (d && d.songs || []).filter(x => x && /^[\w-]{11}$/.test(x.id));
     for (const id in ch) CHANNELS[id] = (ch[id] || [])[1] || '';
     const p = load(POS, {});

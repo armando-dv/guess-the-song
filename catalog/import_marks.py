@@ -2,7 +2,8 @@
 Uso: python3 catalog/import_marks.py marcas.csv [catalog/overrides.csv]
 
 Cada fila del archivo de marcas (yt_id,accion,inicio,nota,...) sustituye a la de ese vídeo en overrides.csv:
-accion, inicio y nota se reescriben; year, genres y lang se conservan. Si un vídeo aparece varias veces,
+accion, inicio, nuevo_id (otro vídeo) y nota se reescriben; year solo si la marca trae «anio» (año correcto);
+genres y lang se conservan. Si un vídeo aparece varias veces,
 gana la marca más reciente (columna marcado). Después hay que ejecutar build_songs.py (o el flujo
 "Catálogo de canciones") para regenerar songs.json."""
 import csv
@@ -10,7 +11,7 @@ import os
 import re
 import sys
 
-COLS = ["yt_id", "accion", "year", "genres", "lang", "inicio", "nota"]
+COLS = ["yt_id", "accion", "year", "genres", "lang", "inicio", "nuevo_id", "nota"]
 ACCIONES = {"ok", "cambiar", "excluir", "incluir", ""}
 
 
@@ -38,6 +39,11 @@ def merge(overrides, marks):
         ini = (m.get("inicio") or "").strip()
         row["inicio"] = str(int(float(ini))) if re.fullmatch(r"\d+(\.\d+)?", ini) and float(ini) >= 1 else ""
         row["nota"] = (m.get("nota") or "").strip()
+        nid = (m.get("nuevo_id") or "").strip()
+        row["nuevo_id"] = nid if re.fullmatch(r"[\w-]{11}", nid) else ""
+        anio = (m.get("anio") or "").strip()
+        if re.fullmatch(r"(19|20)\d\d", anio):
+            row["year"] = anio
         out[vid] = row
     return out
 

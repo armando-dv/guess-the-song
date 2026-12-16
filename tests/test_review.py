@@ -12,6 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 songs = [{'id': f'vid{i:08d}', 'a': f'Artista {i}', 't': f'Tema {i}', 'y': 1960 + i, 'g': ['pop'], 'l': 'es'} for i in range(6)]
 songs[0]['s'] = 42
 CAT = json.dumps({'songs': songs})
+DUDAS = 'yt_id,artist,title,year,motivo,video_title,channel,dur\nvid00000004,Artista 4,Tema 4,1964,directo,Tema 4 (Live),x,200\n'
+CANDS = 'yt_id,cand_id,puntos,cand_title,cand_channel,cand_dur\nvid00000004,candAAAAAAA,13,Tema 4,Artista 4 - Topic,201\n'
 CH = json.dumps({'vid00000000': ['ok', 'Artista 0 - Topic'], 'vid00000001': ['ok', 'Artista1VEVO'], 'vid00000002': ['ok', 'subidas_random']})
 MOCK = """
 window.__yt = {cues:[], loads:[], seeks:[], t: 0};
@@ -33,6 +35,8 @@ def prep(page, errs):
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.route('**/songs.json', lambda r: r.fulfill(content_type='application/json', body=CAT))
     page.route('**/yt_oembed.json', lambda r: r.fulfill(content_type='application/json', body=CH))
+    page.route('**/yt_dudas.csv', lambda r: r.fulfill(content_type='text/csv', body=DUDAS))
+    page.route('**/yt_candidatos.csv', lambda r: r.fulfill(content_type='text/csv', body=CANDS))
     page.route('**/iframe_api', lambda r: r.fulfill(content_type='application/javascript', body=MOCK))
 
 with sync_playwright() as p:
@@ -43,10 +47,18 @@ with sync_playwright() as p:
     page.goto(BASE + 'revisar.html')
     page.wait_for_function("document.querySelector('#count').textContent.includes('/ 6')")
     page.wait_for_timeout(150)
-    # "Dudosas primero": el canal desconocido va antes, el "- Topic" al final.
+    # "Dudosas primero": la que marcó la API va la primera, con su alternativa; luego el canal desconocido.
+    first = page.inner_text('#info'); assert 'Tema 4' in first and 'Dudosa: directo' in first, first
+    assert 'Artista 4 - Topic' in page.inner_text('#cands')
+    page.click('[data-a=useCand][data-i="0"]')
+    assert 'Usando otro vídeo' in page.inner_text('#info') and 'En uso' in page.inner_text('#cands')
+    page.wait_for_timeout(100)
+    assert page.evaluate('__yt.cues')[-1]['videoId'] == 'candAAAAAAA', page.evaluate('__yt.cues')
+    page.click('[data-a=next]')
     first = page.inner_text('#info'); assert 'subidas_random' in first, first
+    page.fill('#anio', '1971'); page.press('#anio', 'Tab')
     page.click('[data-a=mark][data-v=cambiar]')                     # marca y pasa a la siguiente
-    assert '2 / 6' in page.inner_text('#count')
+    assert '3 / 6' in page.inner_text('#count')
     page.evaluate('__yt.t = 17.6'); page.click('[data-a=start]')   # Empieza aquí
     assert 'Inicio 0:17' in page.inner_text('#info'), page.inner_text('#info')
     page.fill('#nota', 'intro larga'); page.click('[data-a=mark][data-v=ok]')
@@ -54,13 +66,13 @@ with sync_playwright() as p:
     assert 'Buscar otro vídeo' in page.inner_text('#info')
     page.click('[data-a=mark][data-v=excluir]')                     # cambio de opinión: sobrescribe
     marks = page.evaluate("JSON.parse(localStorage.getItem('revisar.marcas.v1'))")
-    assert marks['vid00000002']['accion'] == 'excluir' and len(marks) == 2, marks
+    assert marks['vid00000002']['accion'] == 'excluir' and marks['vid00000002']['anio'] == '1971' and len(marks) == 3, marks
     # Cerrar y volver a abrir: las marcas y la posición siguen.
     page.close(); page = ctx.new_page(); prep(page, errs)
     page.goto(BASE + 'revisar.html')
     page.wait_for_function("document.querySelector('#count').textContent.includes('/ 6')")
-    assert '2 / 6' in page.inner_text('#count'), page.inner_text('#count')
-    assert 'Marcadas: 2 de 6' in page.inner_text('#summary')
+    assert '3 / 6' in page.inner_text('#count'), page.inner_text('#count')
+    assert 'Marcadas: 3 de 6' in page.inner_text('#summary')
     page.wait_for_timeout(150)
     assert {'videoId': 'vid00000003', 'startSeconds': 17} in page.evaluate('__yt.cues'), page.evaluate('__yt.cues')
     # Exportar.
@@ -69,14 +81,15 @@ with sync_playwright() as p:
     csv_text = open(d.value.path(), encoding='utf-8').read()
     print(csv_text)
     lines = csv_text.strip().split('\n')
-    assert lines[0] == 'yt_id,accion,inicio,nota,artist,title,year,marcado' and len(lines) == 3
-    assert lines[1].startswith('vid00000002,excluir,') and lines[2].startswith('vid00000003,ok,17,intro larga,')
+    assert lines[0] == 'yt_id,accion,inicio,nuevo_id,anio,nota,artist,title,year,marcado' and len(lines) == 4
+    assert lines[1].startswith('vid00000002,excluir,,,1971,') and lines[2].startswith('vid00000003,ok,17,,,intro larga,')
+    assert lines[3].startswith('vid00000004,ok,0,candAAAAAAA,,'), lines[3]
     # Filtro "Sin revisar" y borrar todo + importar.
-    page.select_option('#show', 'pendientes'); assert '/ 4' in page.inner_text('#count')
+    page.select_option('#show', 'pendientes'); assert '/ 3' in page.inner_text('#count')
     page.evaluate("localStorage.removeItem('revisar.marcas.v1')"); page.reload()
     page.wait_for_function("document.querySelector('#count').textContent.includes('/ 6')")
     page.set_input_files('#file', d.value.path()); page.wait_for_timeout(200)
-    assert 'Marcadas: 2 de 6' in page.inner_text('#summary'), page.inner_text('#summary')
+    assert 'Marcadas: 3 de 6' in page.inner_text('#summary'), page.inner_text('#summary')
     page.screenshot(path='/tmp/shot_revisar.png', full_page=True)
 
     # El juego empieza la canción en su segundo de inicio.

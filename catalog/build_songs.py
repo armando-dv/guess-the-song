@@ -7,7 +7,8 @@ Reglas automáticas (sin revisión manual):
 - Fuera lo que no tiene año fiable (estado distinto de "ok").
 - Las canciones con año de confianza media van a out/dudas.csv para revisarlas a mano.
 - Fuera los vídeos de out/caidos.csv (los escribe check_links.py cada semana).
-Correcciones a mano: overrides.csv (columnas yt_id,accion,year,genres,lang,inicio,nota).
+Correcciones a mano: overrides.csv (columnas yt_id,accion,year,genres,lang,inicio,nuevo_id,nota).
+  nuevo_id = otro vídeo de YouTube para esa canción (sustituye al del catálogo).
   accion = incluir | excluir | cambiar (hay que buscar otro vídeo: sale del juego y va a out/cambiar.csv)
            | ok o vacío (solo corrige los campos que tengan valor).
   inicio = segundo en el que empieza a sonar la canción en el juego (campo "s" de songs.json).
@@ -16,6 +17,7 @@ El resultado no lleva fechas ni métricas, para que dos ejecuciones iguales den 
 import csv
 import json
 import os
+import re
 import sys
 from collections import Counter
 
@@ -44,9 +46,12 @@ def decide(r, ov, caidos=frozenset()):
         return False, "excluida a mano"
     if acc == "cambiar":
         return False, "cambiar vídeo (marcado a mano)"
-    if r["yt_id"] in caidos:
+    if new_id(o):
+        if new_id(o) in caidos:
+            return False, "vídeo caído (comprobación semanal)"
+    elif r["yt_id"] in caidos:
         return False, "vídeo caído (comprobación semanal)"
-    if r.get("embed") != "ok":
+    elif r.get("embed") != "ok":
         return False, "vídeo no incrustable (" + (r.get("embed") or "sin comprobar") + ")"
     if acc == "incluir":
         return (True, "") if year_of(r, o) else (False, "incluida a mano pero sin año")
@@ -66,6 +71,11 @@ def year_of(r, o):
     return int(y) if y.isdigit() else None
 
 
+def new_id(o):
+    v = (o.get("nuevo_id") or "").strip()
+    return v if re.fullmatch(r"[\w-]{11}", v) else ""
+
+
 def start_of(o):
     v = (o.get("inicio") or "").strip()
     return int(float(v)) if v.replace(".", "", 1).isdigit() and float(v) >= 1 else 0
@@ -73,7 +83,7 @@ def start_of(o):
 
 def song(r, o):
     g = (o.get("genres") or r.get("genres") or "").replace(",", "|")
-    s = {"id": r["yt_id"], "a": r["artist"], "t": r["title"], "y": year_of(r, o),
+    s = {"id": new_id(o) or r["yt_id"], "a": r["artist"], "t": r["title"], "y": year_of(r, o),
          "g": [x for x in g.split("|") if x in GROUPS],
          "l": (o.get("lang") or r.get("lang") or "").strip()}
     if start_of(o):

@@ -21,7 +21,7 @@ write(os.path.join(out, 'catalog.csv'), CC, [
     for i in range(5)])
 ov = os.path.join(tmp, 'overrides.csv')
 write(ov, ['yt_id', 'accion', 'year', 'genres', 'lang', 'nota'], [dict(yt_id='vid00000004', accion='', year='1999', genres='', lang='', nota='año corregido')])
-MC = ['yt_id', 'accion', 'inicio', 'nota', 'artist', 'title', 'year', 'marcado']
+MC = ['yt_id', 'accion', 'inicio', 'nota', 'artist', 'title', 'year', 'marcado', 'nuevo_id', 'anio']
 marks = os.path.join(tmp, 'marcas.csv')
 write(marks, MC, [
     dict(yt_id='vid00000000', accion='ok', inicio='12', nota='', marcado='2026-12-15T10:00:00Z'),
@@ -29,7 +29,8 @@ write(marks, MC, [
     dict(yt_id='vid00000002', accion='excluir', marcado='2026-12-15T10:02:00Z'),
     dict(yt_id='vid00000002', accion='ok', marcado='2026-12-15T09:00:00Z'),      # más antigua: no gana
     dict(yt_id='vid00000004', accion='ok', inicio='7.9', marcado='2026-12-15T10:03:00Z'),
-    dict(yt_id='malo', accion='ok')])
+    dict(yt_id='malo', accion='ok'),
+    dict(yt_id='vid00000003', accion='ok', nuevo_id='newid000003', anio='1980', marcado='2026-12-15T10:04:00Z')])
 run = lambda *a: subprocess.run([sys.executable, '-I', *a], check=True, capture_output=True, text=True).stdout
 print(run(os.path.join(CAT, 'import_marks.py'), marks, ov))
 rows = {r['yt_id']: r for r in csv.DictReader(open(ov, encoding='utf-8'))}
@@ -44,8 +45,9 @@ songs_path = os.path.join(tmp, 'songs.json')
 print(subprocess.run([sys.executable, os.path.join(CAT, 'build_songs.py'), os.path.join(out, 'catalog.csv'), songs_path, ov],
                      check=True, capture_output=True, text=True, cwd=CAT).stdout)
 songs = {s['id']: s for s in json.load(open(songs_path))['songs']}
-assert set(songs) == {'vid00000000', 'vid00000002', 'vid00000003', 'vid00000004'}, set(songs)
-assert songs['vid00000000']['s'] == 12 and songs['vid00000004'] == dict(songs['vid00000004'], s=7, y=1999) and 's' not in songs['vid00000003']
+assert set(songs) == {'vid00000000', 'vid00000002', 'newid000003', 'vid00000004'}, set(songs)
+assert songs['newid000003']['y'] == 1980 and songs['newid000003']['t'] == 'T3'
+assert songs['vid00000000']['s'] == 12 and songs['vid00000004'] == dict(songs['vid00000004'], s=7, y=1999) and 's' not in songs['newid000003']
 camb = list(csv.DictReader(open(os.path.join(out, 'cambiar.csv'), encoding='utf-8')))
 assert [r['yt_id'] for r in camb] == ['vid00000001'] and camb[0]['nota'] == 'es en directo', camb
 print('MARKS OK')

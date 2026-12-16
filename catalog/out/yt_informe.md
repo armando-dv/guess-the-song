@@ -1,17 +1,18 @@
 # Revisión de vídeos con la API de YouTube
 
 - Vídeos revisados: 1535
-- Dudosos: 535 (detalle en yt_dudas.csv)
-- Búsquedas hechas en esta ejecución: 90; dudosos sin buscar todavía: 445
-- Canciones con alternativa propuesta: 89 (yt_candidatos.csv)
+- Dudosos: 445 (detalle en yt_dudas.csv)
+- Búsquedas hechas en esta ejecución: 0; dudosos sin buscar todavía: 375
+- Canciones con alternativa propuesta: 69 (yt_candidatos.csv)
 
 | Motivo | Vídeos |
 | --- | --- |
-| canal no oficial | 262 |
-| directo | 185 |
+| canal no oficial | 231 |
+| artista distinto | 91 |
 | no oficial | 50 |
+| directo | 49 |
 | muy largo | 47 |
-| título distinto | 37 |
 | bloqueado en España | 29 |
-| versión | 7 |
+| título distinto | 26 |
+| versión | 17 |
 | muy corto | 2 |

@@ -32,9 +32,13 @@ REGION = "ES"
 # Palabras del título del vídeo que indican que no es la grabación de estudio.
 BAD_WORDS = {
     "directo": r"\b(live|en vivo|en directo|ao vivo|dal vivo|concert|concierto|unplugged|tour|festival|session|sessions)\b",
-    "versión": r"\b(cover|karaoke|instrumental|remix|re-?mix|acoustic|ac[uú]stic[oa]|8d|slowed|sped up|nightcore|tribute|reaction)\b",
+    "versión": r"\b(cover|karaoke|instrumental|remix|re-?mix|\d{4} mix|acoustic|ac[uú]stic[oa]|8d|slowed|sped up|nightcore|tribute|reaction|demo|alternate|early|take \d|version (two|2|1|one))\b",
     "no oficial": r"\b(lyrics?|letra|subtitulad[oa]|traducid[oa]|sub espa[nñ]ol|fan ?made|audio only)\b",
 }
+
+
+# Canales oficiales que no llevan el nombre del artista.
+OFFICIAL_CHANNELS = {"Eurovision Song Contest"}
 
 
 # ---------- API ----------
@@ -85,7 +89,7 @@ def video_info(item):
     rr = cd.get("regionRestriction") or {}
     blocked = REGION in (rr.get("blocked") or []) or ("allowed" in rr and REGION not in rr["allowed"])
     return {"title": sn.get("title", ""), "channel": sn.get("channelTitle", ""), "channel_id": sn.get("channelId", ""),
-            "dur": iso_seconds(cd.get("duration")), "live": bool(item.get("liveStreamingDetails")) or sn.get("liveBroadcastContent") in ("live", "upcoming"),
+            "dur": iso_seconds(cd.get("duration")), "live": sn.get("liveBroadcastContent") in ("live", "upcoming"),   # los estrenos también traen liveStreamingDetails
             "embeddable": bool(st.get("embeddable", True)), "blocked_es": blocked, "category": sn.get("categoryId", "")}
 
 
@@ -108,6 +112,7 @@ def fetch_videos(ids, key, cache):
 
 # ---------- reglas ----------
 def norm(s):
+    s = re.sub(r"[\'\u2019.]", "", str(s or ""))           # can't = can’t, Y.M.C.A. = YMCA
     s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
@@ -133,6 +138,17 @@ def channel_kind(channel, artist):
     return "otro"
 
 
+def artist_seen(info, artist):
+    """¿Aparece alguno de los intérpretes en el título del vídeo o en el canal?"""
+    where = (norm(info.get("title")) + " " + norm(info.get("channel"))).replace(" ", "")
+    for a in re.split(r"\s*(?:&|,|\band\b|\by\b|\bfeat\.?|\bft\.?|\bwith\b|/)\s*", str(artist or "")):
+        a = norm(a).replace(" ", "")
+        a = a[3:] if a.startswith("the") and len(a) > 6 else a
+        if len(a) >= 3 and a[:10] in where:
+            return True
+    return False
+
+
 def flags(info, artist, title):
     """Motivos por los que un vídeo es dudoso (lista vacía = parece bueno)."""
     if not info or info.get("missing"):
@@ -154,10 +170,12 @@ def flags(info, artist, title):
         out.append("muy corto")
     elif d > 420:
         out.append("muy largo")
-    if channel_kind(info["channel"], artist) == "otro":
+    if not artist_seen(info, artist):
+        out.append("artista distinto")
+    if channel_kind(info["channel"], artist) == "otro" and info["channel"] not in OFFICIAL_CHANNELS:
         out.append("canal no oficial")
     ct = core_title(title)
-    if ct and ct not in vt:
+    if ct and ct.replace(" ", "") not in vt.replace(" ", ""):
         out.append("título distinto")
     return list(dict.fromkeys(out))
 
@@ -175,7 +193,7 @@ def score(info, artist, title):
         p = {"vevo": 6, "artista": 5, "otro": 0}[kind]
         if norm(artist)[:8] not in vt and kind == "otro":
             p -= 3
-    p += 3 if ct and ct in vt else -5
+    p += 3 if ct and ct.replace(" ", "") in vt.replace(" ", "") else -5
     if re.search(r"\b(official audio|audio oficial|audio)\b", vt):
         p += 2
     if re.search(r"\b(remaster(ed)?|remasterizad[oa])\b", vt):
@@ -243,7 +261,7 @@ def main():
             dudas.append(dict(yt_id=s["id"], artist=s["a"], title=s["t"], year=s["y"], motivo="; ".join(f),
                               video_title=info.get("title", ""), channel=info.get("channel", ""), dur=info.get("dur", "")))
     # Primero lo más grave: marcado a mano, no existe, directo, versión...
-    order = ["marcado a mano", "no existe", "no incrustable", "bloqueado en España", "directo", "versión", "no oficial",
+    order = ["marcado a mano", "no existe", "artista distinto", "no incrustable", "bloqueado en España", "directo", "versión", "no oficial",
              "título distinto", "canal no oficial", "muy largo", "muy corto"]
     rank = lambda d: min(order.index(m) for m in d["motivo"].split("; ") if m in order)
     dudas.sort(key=lambda d: (rank(d), d["year"], d["artist"]))
