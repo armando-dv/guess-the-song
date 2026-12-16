@@ -1,0 +1,48 @@
+name: Revisar vídeos con la API de YouTube
+
+# Se ejecuta a mano (pestaña Actions > Run workflow) o al cambiar catalog/yt_trigger.txt. Nunca solo.
+# Usa el secreto YOUTUBE_API_KEY (clave gratuita de la YouTube Data API v3; ver catalog/README.md).
+# Marca los vídeos dudosos (out/yt_dudas.csv) y busca alternativas (out/yt_candidatos.csv). El cupo gratuito
+# da para unas 90 búsquedas al día: si quedan pendientes, se vuelve a lanzar otro día y sigue donde lo dejó.
+on:
+  workflow_dispatch:
+    inputs:
+      busquedas:
+        description: "Máximo de búsquedas (100 unidades del cupo cada una; el cupo diario es de 10.000)"
+        default: "90"
+  push:
+    paths:
+      - "catalog/yt_trigger.txt"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalogo
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Datos de los vídeos, dudosos y alternativas
+        working-directory: catalog
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 yt_api.py ../songs.json out "${{ github.event.inputs.busquedas || '90' }}"
+      - name: Resumen
+        if: always()
+        run: if [ -f catalog/out/yt_informe.md ]; then cat catalog/out/yt_informe.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Guardar resultados en el repositorio
+        if: always()
+        run: |
+          git config user.name "catalog-bot"
+          git config user.email "catalog-bot@users.noreply.github.com"
+          git add catalog/out catalog/cache || true
+          git commit -m "Vídeos: revisión con la API de YouTube" || echo "sin cambios"
+          git pull --rebase origin main
+          git push origin HEAD:main

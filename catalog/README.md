@@ -18,6 +18,18 @@ unos 15-30 minutos; se lanza a mano o cambiando `trigger.txt`).
    sin ellos y deja el informe en `out/enlaces.md`. Para quitar la comprobación semanal, borrar el bloque
    `schedule` de `.github/workflows/links.yml`.
 
+## Revisión de vídeos con la API de YouTube
+`yt_api.py` (flujo «Revisar vídeos con la API de YouTube», a mano o cambiando `yt_trigger.txt`) usa la clave
+gratuita de la YouTube Data API v3, guardada como secreto `YOUTUBE_API_KEY` (Google Cloud > API y servicios >
+habilitar «YouTube Data API v3» > Credenciales > Clave de API restringida a esa API; después GitHub > Settings >
+Secrets and variables > Actions). Sin IA:
+- Lee título, canal, duración, emisión en directo y bloqueo en España de cada vídeo (`cache/yt_videos.json`).
+- Marca los dudosos con reglas fijas (directo, versión, letra, canal no oficial, título distinto, duración rara,
+  bloqueado) en `out/yt_dudas.csv`.
+- Busca alternativas para los dudosos (prefiere «- Topic», luego Vevo y el canal del artista) y deja hasta 3 por
+  canción en `out/yt_candidatos.csv`. Unas 90 búsquedas por ejecución (cupo diario); la caché
+  `cache/yt_search.json` hace que cada ejecución siga donde lo dejó la anterior.
+
 ## Revisión a mano de los vídeos
 1. Abrir `revisar.html` (https://armando-dv.github.io/guess-the-song/revisar.html; no se enlaza desde el juego).
    Por cada vídeo: «Bien», «Buscar otro vídeo» o «Quitar canción», y «Empieza aquí» para guardar el segundo
