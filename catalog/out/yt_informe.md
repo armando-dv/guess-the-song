@@ -2,8 +2,8 @@
 
 - Vídeos revisados: 1535
 - Dudosos: 445 (detalle en yt_dudas.csv)
-- Búsquedas hechas en esta ejecución: 0; dudosos sin buscar todavía: 375
-- Canciones con alternativa propuesta: 69 (yt_candidatos.csv)
+- Búsquedas hechas en esta ejecución: 88; dudosos sin buscar todavía: 287
+- Canciones con alternativa propuesta: 153 (yt_candidatos.csv)
 
 | Motivo | Vídeos |
 | --- | --- |
