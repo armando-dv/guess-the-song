@@ -217,7 +217,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.19';
+const VERSION = '0.20';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -674,6 +674,7 @@ function teardownRound() {
   $round.innerHTML = '';
   roundBuilt = false;
 }
+let lastScreen = null;
 function render() {
   if (S.screen === 'round') {
     $app.hidden = true; $round.hidden = false;
@@ -690,7 +691,9 @@ function render() {
     const v = {home: viewHome, setup: viewSetup, handoff: viewHandoff, board: viewBoard, end: viewEnd}[S.screen];
     $app.innerHTML = v();
   }
-  window.scrollTo(0, 0);
+  // Solo se vuelve arriba al cambiar de pantalla: al tocar botones de la misma pantalla (ajustes) se queda donde estaba.
+  if (S.screen !== lastScreen) window.scrollTo(0, 0);
+  lastScreen = S.screen;
 }
 
 // Aviso nativo del navegador si se recarga o se sale en mitad de una partida (la partida no se guarda).
