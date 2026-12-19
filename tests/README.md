@@ -7,3 +7,4 @@ Las capturas de pantalla se guardan en /tmp. `test_repo.py` comprueba también l
 `test_review.py` prueba la pantalla revisar.html (marcas, inicio, exportar/importar) y el segundo de inicio en el juego.
 `test_marks.py` (sin Playwright) prueba import_marks.py y build_songs.py con marcas.
 `test_yt_api.py` (sin red) prueba las reglas y la búsqueda de alternativas de yt_api.py con la API simulada.
+`test_leave.py` prueba el aviso nativo al recargar en mitad de una partida.
