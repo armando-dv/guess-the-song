@@ -102,3 +102,22 @@ with sync_playwright() as p:
     assert yt['vars'].get('start') == 42 and yt['loads'][0]['startSeconds'] == 42, yt
     print('errors', errs); assert not errs
 print('REVIEW OK')
+
+# Aviso al recargar: el navegador muestra su diálogo nativo (beforeunload) y la nota escrita se guarda.
+with sync_playwright() as p:
+    b = p.chromium.launch(); ctx = b.new_context(); page = ctx.new_page(); errs = []
+    prep(page, errs)
+    page.goto(BASE + 'revisar.html')
+    page.wait_for_function("document.querySelector('#count').textContent.includes('/ 6')")
+    page.click('#nota'); page.keyboard.type('sin guardar')        # sin salir del campo
+    seen = []
+    page.on('dialog', lambda d: (seen.append(d.type), d.dismiss()))
+    try:
+        page.reload(timeout=2000)
+    except Exception:
+        pass
+    assert seen == ['beforeunload'], seen
+    marks = page.evaluate("JSON.parse(localStorage.getItem('revisar.marcas.v1'))")
+    assert any(m.get('nota') == 'sin guardar' for m in marks.values()), marks
+    assert not errs, errs
+print('BEFOREUNLOAD OK')

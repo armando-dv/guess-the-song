@@ -296,6 +296,16 @@ $('#nota').addEventListener('change', () => { const s = cur(); if (s) { setMark(
 $('#anio').addEventListener('change', () => { const s = cur(); if (!s) return; const y = yearVal(); if ($('#anio').value.trim() && !y) return toast('Año no válido'); setMark({anio: y}); render(); toast(y ? 'Año guardado' : 'Año borrado'); });
 ['order', 'show'].forEach(id => $('#' + id).addEventListener('change', () => { idx = 0; LIST = []; buildList(); render(); }));
 
+// Aviso nativo del navegador al recargar o salir. Las marcas ya se guardan con cada toque, pero así no se sale
+// sin querer y da tiempo a guardar la nota o el año que se estén escribiendo.
+function flushFields() {
+  const s = cur(); if (!s) return;
+  const m = MARKS[s.id] || {}, nota = $('#nota').value.trim(), y = yearVal();
+  if (nota !== (m.nota || '') || (y && y !== (m.anio || ''))) setMark({nota, anio: y || m.anio || ''});
+}
+window.addEventListener('beforeunload', e => { flushFields(); e.preventDefault(); e.returnValue = ''; });
+window.addEventListener('pagehide', flushFields);
+
 // ---------- arranque ----------
 (function start() {
   const o = load(OPTS, {});
