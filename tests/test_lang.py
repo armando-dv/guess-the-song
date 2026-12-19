@@ -18,7 +18,7 @@ with sync_playwright() as p:
     # nombre escrito por el usuario se respeta al cambiar de idioma
     page.fill('[data-name="0"]','Armando'); page.click('[data-a=home]'); page.click('[data-a=lang][data-v=en]')
     page.click('[data-a=new]'); assert page.input_value('[data-name="0"]')=='Armando'
-    page.click('[data-a=start]'); page.click('[data-a=go]'); t=page.inner_text('#roundApp'); assert 'Round 1 of 10' in t and 'Host' in t, t
+    page.click('[data-a=start]'); page.click('[data-a=go]'); t=page.inner_text('#roundApp'); assert 'Round 1 of 6' in t and 'Host' in t, t
     assert 'Who got it right?' in page.inner_text('#roundApp')
     page.click('[data-a=confirm]'); assert 'Scoreboard' in page.inner_text('#app') and 'finished' in page.inner_text('#app')
     # se recuerda tras recargar

@@ -9,7 +9,7 @@ with sync_playwright() as p:
     page = ctx.new_page(); page.on('pageerror', lambda e: errs.append(str(e)))
     page.goto(URL)
     assert page.locator('[data-a=resume]').count() == 0                 # sin partida guardada
-    page.click('[data-a=new]'); page.click('[data-a=rounds][data-v="5"]'); page.click('[data-a=start]'); page.click('[data-a=go]')
+    page.click('[data-a=new]'); page.click('[data-a=addp]'); page.click('[data-a=addp]'); page.click('[data-a=laps][data-v="1"]'); page.click('[data-a=start]'); page.click('[data-a=go]')
     page.click('[data-a=pick][data-i="1"][data-k="a"]'); page.click('[data-a=pick][data-i="1"][data-k="t"]')
     page.click('[data-a=confirm]')                                       # Luis +2 -> marcador
     page.click('[data-a=next]'); page.click('[data-a=go]')               # ronda 2 a medias
@@ -27,7 +27,7 @@ with sync_playwright() as p:
     page.click('[data-a=quit]'); page.click('[data-a=quit]')
     page.click('[data-a=restart]'); assert 'Otra vez' in page.inner_text('[data-a=restart]')
     page.click('[data-a=restart]')
-    assert 'Ronda 1 de 5' in page.inner_text(main) and page.evaluate("JSON.parse(localStorage.getItem('adivina-partida-v1')).scores") == [0, 0, 0]
+    assert 'Ronda 1 de 5' in page.inner_text(main) and page.evaluate("JSON.parse(localStorage.getItem('adivina-partida-v1')).scores") == [0, 0, 0, 0, 0]
     # Al terminar la partida, ya no se ofrece continuarla.
     page.click('[data-a=go]')
     for r in range(5):

@@ -21,7 +21,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errs.append(str(e)))
     page.route('**/iframe_api', lambda r: r.fulfill(content_type='application/javascript', body=MOCK))
     page.goto('file://' + ROOT + '/index.html?lang=es')
-    page.click('[data-a=new]'); page.click('[data-a=rounds][data-v="5"]')
+    page.click('[data-a=new]'); page.click('[data-a=addp]'); page.click('[data-a=addp]'); page.click('[data-a=laps][data-v="1"]')
     page.click('[data-a=start]'); page.click('[data-a=go]'); page.wait_for_timeout(300)
     print('after start', page.evaluate('window.__yt'))
     page.click('[data-a=confirm]'); page.wait_for_timeout(100)

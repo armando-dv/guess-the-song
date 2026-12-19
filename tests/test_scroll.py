@@ -8,7 +8,7 @@ with sync_playwright() as p:
     page.goto('file://' + ROOT + '/index.html?sim&lang=es')
     page.click('[data-a=new]')
     for _ in range(4): page.click('[data-a=addp]')                   # más jugadores: la página se alarga
-    btn = page.locator('[data-a=rounds]').last
+    btn = page.locator('[data-a=laps]').last
     btn.scroll_into_view_if_needed(); y0 = page.evaluate('scrollY'); assert y0 > 0, y0
     btn.click(); y1 = page.evaluate('scrollY')
     print('scroll', y0, y1); assert abs(y1 - y0) < 5, (y0, y1)
