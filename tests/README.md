@@ -9,3 +9,4 @@ Las capturas de pantalla se guardan en /tmp. `test_repo.py` comprueba también l
 `test_yt_api.py` (sin red) prueba las reglas y la búsqueda de alternativas de yt_api.py con la API simulada.
 `test_leave.py` prueba el aviso nativo al recargar en mitad de una partida.
 `test_scroll.py` prueba que los botones de ajustes no hacen saltar la página arriba.
+`test_resume.py` prueba que la partida en curso se guarda y se puede continuar o reiniciar.
