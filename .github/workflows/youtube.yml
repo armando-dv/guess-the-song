@@ -1,9 +1,7 @@
 name: Revisar vídeos con la API de YouTube
 
-# Se ejecuta a mano (pestaña Actions > Run workflow), al cambiar catalog/yt_trigger.txt y, del 17 al 21 de
-# diciembre de 2026, cada día a las 8:30 UTC (9:30 en Madrid, cuando ya se ha renovado el cupo diario) para
-# terminar las búsquedas pendientes. Después de esa fecha la ejecución programada no hace nada; para quitarla,
-# borrar el bloque `schedule`.
+# Se ejecuta a mano (pestaña Actions > Run workflow) o al cambiar catalog/yt_trigger.txt. Nunca solo.
+# (Del 17 al 21 de diciembre de 2026 se lanzó cada día para terminar las búsquedas pendientes.)
 # Usa el secreto YOUTUBE_API_KEY (clave gratuita de la YouTube Data API v3; ver catalog/README.md).
 # Marca los vídeos dudosos (out/yt_dudas.csv) y busca alternativas (out/yt_candidatos.csv). El cupo gratuito
 # da para unas 90 búsquedas al día: si quedan pendientes, se vuelve a lanzar otro día y sigue donde lo dejó.
@@ -13,8 +11,6 @@ on:
       busquedas:
         description: "Máximo de búsquedas (100 unidades del cupo cada una; el cupo diario es de 10.000)"
         default: "90"
-  schedule:
-    - cron: "30 8 * * *"
   push:
     paths:
       - "catalog/yt_trigger.txt"
@@ -30,31 +26,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Comprobar fecha (la ejecución programada solo vale hasta el 21-12-2026)
-        id: fecha
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%Y%m%d)" -gt 20261221 ]; then
-            echo "ok=false" >> "$GITHUB_OUTPUT"; echo "Fuera de plazo: no se hace nada."
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v4
-        if: steps.fecha.outputs.ok == 'true'
       - uses: actions/setup-python@v5
-        if: steps.fecha.outputs.ok == 'true'
         with:
           python-version: "3.12"
       - name: Datos de los vídeos, dudosos y alternativas
-        if: steps.fecha.outputs.ok == 'true'
         working-directory: catalog
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python3 yt_api.py ../songs.json out "${{ github.event.inputs.busquedas || '90' }}"
       - name: Resumen
-        if: always() && steps.fecha.outputs.ok == 'true'
+        if: always()
         run: if [ -f catalog/out/yt_informe.md ]; then cat catalog/out/yt_informe.md >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Guardar resultados en el repositorio
-        if: always() && steps.fecha.outputs.ok == 'true'
+        if: always()
         run: |
           git config user.name "catalog-bot"
           git config user.email "catalog-bot@users.noreply.github.com"
