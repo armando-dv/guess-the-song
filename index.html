@@ -61,9 +61,8 @@ h3{font-size:15px;margin:4px 0 -2px;color:var(--muted);font-weight:600}
 .switch[aria-checked=true] i::after{transform:translateX(20px);background:#06210f}
 .off input{opacity:.45;text-decoration:line-through}
 .result{background:linear-gradient(135deg,#5b3fd6,var(--accent));border-radius:24px;padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
-.result .emo{font-size:56px;line-height:1}
-.result h1{font-size:36px}
-.result.none{background:var(--surface)}
+.result .emo{font-size:84px;line-height:1}
+.result h1{font-size:42px}
 .result .tag{color:#fff}
 .fresh .result{animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
 .fresh .result .emo{animation:wob .7s .5s ease-in-out 2}
@@ -179,7 +178,7 @@ const I18N = {
     answer: 'Respuesta', whoGot: '¿Quién ha acertado?', whatGot: '¿Qué ha acertado {name}?', confirm: 'Confirmar puntos',
     play: '▶ Reproducir', pause: '⏸ Pausar',
     roundDone: 'Ronda {n} de {m} terminada', was: 'Era', scoreboard: 'Marcador',
-    nextRound: 'Siguiente ronda', nobody: 'Esta vez no ha acertado nadie', gainHead: '¡+{n} para {names}!',
+    nextRound: 'Siguiente ronda',
     adjust: 'Ajustar puntos', adjustNote: 'Los cambios se guardan al momento.', adjustDone: 'Listo', prevR: 'Ronda anterior', nextR: 'Ronda siguiente',
     summary: 'Quién adivinó qué', sumNone: 'No acertó nadie', sumA: 'artista', sumT: 'título', sumY1: 'año ±1', sumY2: 'año exacto', adjustAria: 'Ajustar puntos de la ronda {n}',
     playAria: '{name} juega esta partida', playersNote: 'Desactiva a quien no juegue ahora; su nombre se conserva. Hacen falta 2 jugadores activos.', hostBadge: 'anfitrión',
@@ -228,7 +227,7 @@ const I18N = {
     answer: 'Answer', whoGot: 'Who got it right?', whatGot: 'What did {name} get right?', confirm: 'Confirm points',
     play: '▶ Play', pause: '⏸ Pause',
     roundDone: 'Round {n} of {m} finished', was: 'It was', scoreboard: 'Scoreboard',
-    nextRound: 'Next round', nobody: 'Nobody got it this time', gainHead: '+{n} for {names}!',
+    nextRound: 'Next round',
     adjust: 'Adjust points', adjustNote: 'Changes are saved right away.', adjustDone: 'Done', prevR: 'Previous round', nextR: 'Next round',
     summary: 'Who guessed what', sumNone: 'Nobody got it', sumA: 'artist', sumT: 'title', sumY1: 'year ±1', sumY2: 'exact year', adjustAria: 'Adjust points for round {n}',
     playAria: '{name} is playing this game', playersNote: 'Turn off anyone not playing right now; their name is kept. You need 2 active players.', hostBadge: 'host',
@@ -264,7 +263,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.24';
+const VERSION = '0.25';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -285,11 +284,11 @@ const S = {
   game: null,
   quitArm: 0,
   edit: 0, back: '',   // ronda que se está ajustando y pantalla a la que se vuelve
-  revealAt: 0          // momento en que aparecen los botones de resultados
+  revealAt: 0          // momento en que aparecen los botones de la pantalla final
 };
 
 const LAP_OPTIONS = [1, 2, 3, 4, 5, 7, 10];
-const RESULT_DELAY = 3000;   // ms hasta que aparecen los botones de la pantalla de resultados
+const RESULT_DELAY = 3000;   // ms hasta que aparecen los botones de la pantalla final
 const MODES = ['all', 'turns'];
 const TIMER_OPTIONS = [15, 30, 45, 60, 0]; // segundos; 0 = sin límite
 
@@ -777,7 +776,7 @@ function updateTimer() {
 }
 
 // ---------- resultados ----------
-// Las celebraciones y la espera de los botones solo se ven al llegar desde la ronda, no al volver de ajustar puntos.
+// Solo la pantalla final celebra y hace esperar los botones; el marcador entre rondas es sobrio. Se ve al llegar desde la ronda, no al volver de ajustar puntos.
 const isFresh = () => S.revealAt > Date.now();
 const adjustBtn = () => (S.game.hist.length ? `<button class="small ghost" data-a="edit" data-i="${S.game.hist.length - 1}">${t('adjust')}</button>` : '');
 const later = html => `<div class="stack later${isFresh() ? '' : ' on'}" id="later">${html}</div>`;
@@ -789,20 +788,17 @@ function scheduleReveal() {
 function confetti() {
   if (!isFresh()) return '';
   const colors = ['#ff5c8a', '#ffc857', '#4ade80', '#7dd3fc', '#f4f1ff'];
-  return `<div class="conf" aria-hidden="true">${Array.from({length: 40}, (_, i) =>
-    `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${colors[i % colors.length]};animation-delay:${(Math.random() * 0.9).toFixed(2)}s"></i>`).join('')}</div>`;
+  return `<div class="conf" aria-hidden="true">${Array.from({length: 80}, (_, i) =>
+    `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${colors[i % colors.length]};animation-delay:${(Math.random() * 1.8).toFixed(2)}s"></i>`).join('')}</div>`;
 }
 const joinNames = idx => idx.map(i => esc(S.game.names[i])).join(t('and'));
 
 function viewBoard() {
   const g = S.game, s = g.lastSong;
-  const max = Math.max(...g.lastGain), best = g.names.map((_, i) => i).filter(i => g.lastGain[i] === max);
-  return `<div class="stack${isFresh() ? ' fresh' : ''}"><span class="tag">${t('groupLook')}</span><span class="badge" style="align-self:flex-start">${t('roundDone', {n: g.round, m: g.rounds})}</span>
-    <div class="result${max ? '' : ' none'}"><div class="emo" aria-hidden="true">${max ? '🎉' : '🙈'}</div>
-      <h1>${max ? t('gainHead', {n: max, names: joinNames(best)}) : t('nobody')}</h1>
-      <div>${t('was')}</div><div class="big">${esc(s.title)}</div><div>${esc(s.artist)} · ${s.year}</div></div>
-    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div></div>
-    ${later(`<button class="primary" data-a="next">${t('nextRound')}</button>`)}${adjustBtn()}${max ? confetti() : ''}`;
+  return `<span class="tag">${t('groupLook')}</span><span class="badge" style="align-self:flex-start">${t('roundDone', {n: g.round, m: g.rounds})}</span>
+    <div class="card"><div class="muted">${t('was')}</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
+    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div>
+    <button class="primary" data-a="next">${t('nextRound')}</button>${adjustBtn()}`;
 }
 
 const pickText = p => [p.a && t('sumA'), p.t && t('sumT'), p.y === 2 ? t('sumY2') : p.y === 1 && t('sumY1')].filter(Boolean).join(', ');
@@ -933,8 +929,8 @@ function confirmRound() {
   g.ptr++;
   try { if (yt && ytReady) yt.pauseVideo(); } catch (e) {}
   simStop(); stopTick(); g.playing = false;
-  S.revealAt = Date.now() + RESULT_DELAY;
   S.screen = g.round >= g.rounds ? 'end' : 'board';
+  if (S.screen === 'end') S.revealAt = Date.now() + RESULT_DELAY;
   render();
   // Mientras se mira el marcador, se deja ya cargada (sin reproducir) la canción de la siguiente ronda.
   if (S.screen === 'board') { initPicks(); showSong(); }
