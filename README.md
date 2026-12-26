@@ -2,6 +2,7 @@
 
 Juego de fiesta para móvil: suena una canción y el grupo compite por acertar artista, título y año.
 Un jugador hace de anfitrión y mira la pantalla; los demás escuchan.
+Hay dos modos: «Todos a la vez» y «Por turnos», en el que en cada ronda adivina una sola persona.
 
 Es una web estática sin dependencias de construcción: `index.html` contiene todo el juego.
 
