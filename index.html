@@ -52,7 +52,33 @@ h3{font-size:15px;margin:4px 0 -2px;color:var(--muted);font-weight:600}
 #ytbox{width:100%;height:100%}
 #note:empty,#err:empty,#timer:empty{display:none}
 .hostbar{background:#5b3fd6;color:#fff;border-radius:var(--r);padding:12px 16px;font-weight:700}
-.guesser{margin-top:2px;font-size:20px;font-weight:800}
+.guesser{font-size:20px;font-weight:800}
+.guesser+div{font-weight:500;font-size:14px}
+.switch{min-height:44px;width:56px;flex:none;padding:0;background:transparent;display:flex;align-items:center;justify-content:center}
+.switch i{width:48px;height:28px;border-radius:14px;background:var(--surface2);position:relative;transition:background .15s}
+.switch i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.switch[aria-checked=true] i{background:var(--ok)}
+.switch[aria-checked=true] i::after{transform:translateX(20px);background:#06210f}
+.off input{opacity:.45;text-decoration:line-through}
+.result{background:linear-gradient(135deg,#5b3fd6,var(--accent));border-radius:24px;padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+.result .emo{font-size:56px;line-height:1}
+.result h1{font-size:36px}
+.result.none{background:var(--surface)}
+.result .tag{color:#fff}
+.fresh .result{animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+.fresh .result .emo{animation:wob .7s .5s ease-in-out 2}
+.fresh .rank{animation:rise .4s both;animation-delay:calc(.5s + var(--k)*.15s)}
+.later{visibility:hidden}
+.later.on{visibility:visible;animation:rise .35s both}
+.conf{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.conf i{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:fall 2.6s linear both}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes wob{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+@keyframes rise{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.sum{padding:12px 0;border-bottom:1px solid var(--surface2);display:flex;gap:10px;align-items:flex-start}
+.sum:last-child{border-bottom:0}
+.sum b{font-weight:700}
 .timer{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:var(--r);padding:10px 16px}
 .tnum{font-size:44px;font-weight:800;line-height:1;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
 .tright{flex:1;display:flex;flex-direction:column;gap:6px}
@@ -86,7 +112,7 @@ h3{font-size:15px;margin:4px 0 -2px;color:var(--muted);font-weight:600}
 details{background:var(--surface);border-radius:var(--r);padding:14px 16px}
 summary{font-weight:700;cursor:pointer}
 details p{margin-top:10px;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.conf{display:none}}
 </style>
 </head>
 <body>
@@ -132,9 +158,9 @@ const I18N = {
     continueGame: 'Continuar partida', savedGame: 'Partida guardada: ronda {n} de {m} · {names}',
     restartGame: 'Reiniciar partida', restartConfirm: '¿Reiniciar? Se pierden los puntos. Otra vez',
     how1: 'En cada ronda un jugador hace de anfitrión: es el único que mira la pantalla. Pulsa Reproducir y los demás escuchan y dicen en voz alta artista, título y año.',
-    how2: 'El anfitrión ve la respuesta en su pantalla, marca qué ha acertado cada uno y confirma. Luego pasa el móvil al siguiente anfitrión.',
+    how2: 'El anfitrión ve la respuesta en su pantalla, marca qué ha acertado cada uno y confirma. Luego pasa el móvil al siguiente anfitrión. Si os equivocáis al puntuar, pulsad «Ajustar puntos».',
     how3: 'Puntos: artista 1, título 1, año exacto 2; el año con 1 de diferencia vale 1. El anfitrión no puntúa en su ronda.',
-    how4: 'Modo «Por turnos»: en cada ronda adivina una sola persona y las demás no ayudan. El anfitrión pasa el móvil a quien acaba de adivinar, que será el siguiente anfitrión. Todos adivinan las mismas veces y al final se comparan los puntos.',
+    how4: 'Modo «Por turnos»: no hay anfitrión. En cada ronda adivina una sola persona, sin mirar la pantalla; otra cualquiera pone la canción y marca los aciertos. Todos adivinan las mismas veces y al final se comparan los puntos.',
     mode: 'Modo de juego', modeAll: 'Todos a la vez', modeTurns: 'Por turnos',
     modeAllNote: 'En cada ronda adivinan todos menos el anfitrión.', modeTurnsNote: 'En cada ronda adivina una sola persona. Al final se comparan los puntos.',
     footerProto: 'Prototipo sin anuncios ni pago. Las canciones, los años y los vídeos son de ejemplo y no están verificados.',
@@ -143,16 +169,20 @@ const I18N = {
     scoreRule: 'Puntos: artista 1, título 1, año exacto 2 (1 si fallas por un año).',
     discarded: '{n} vídeo(s) descartado(s).', reset: 'Restablecer', start: 'Empezar partida',
     roundOf: 'Ronda {n} de {m}', quit: 'Salir', quitConfirm: '¿Salir? Otra vez',
-    hostBar: 'Anfitrión: {name} · solo tú miras', guesserBar: 'Adivina: {name}', groupLook: 'Pantalla para todo el grupo',
+    hostBar: 'Anfitrión: {name} · solo tú miras', guesserBar: 'Adivina: {name}', guesserNote: 'No puede mirar la pantalla', groupLook: 'Pantalla para todo el grupo',
     handoffTag: 'Pasa el móvil a', handoffNote: 'Es el anfitrión de esta ronda. Los demás, no miréis la pantalla.', handoffGo: 'Soy {name}, empezar',
-    handoffGuess: 'Adivina {name}', handoffNoteTurns: '{host} es el anfitrión de esta ronda. Los demás, no miréis la pantalla ni deis pistas.',
+    turnTag: 'Le toca adivinar a', turnGo: 'Empezar ronda',
+    turnNote: '{name} no mira la pantalla. Otra persona coge el móvil, pone la canción y marca los aciertos. Nadie da pistas.',
     timerIdle: 'El tiempo empieza cuando suene la música', timeUp: 'Se acabó el tiempo',
     artist: 'Artista', titleBtn: 'Título', year: 'Año', yearOff: 'Año ±1', yearExact: 'Año exacto',
     changeSong: 'Cambiar canción', videoBroken: 'El vídeo no funciona',
     answer: 'Respuesta', whoGot: '¿Quién ha acertado?', whatGot: '¿Qué ha acertado {name}?', confirm: 'Confirmar puntos',
     play: '▶ Reproducir', pause: '⏸ Pausar',
     roundDone: 'Ronda {n} de {m} terminada', was: 'Era', scoreboard: 'Marcador',
-    nextRound: 'Siguiente ronda', hostBadge: 'anfitrión',
+    nextRound: 'Siguiente ronda', nobody: 'Esta vez no ha acertado nadie', gainHead: '¡+{n} para {names}!',
+    adjust: 'Ajustar puntos', adjustNote: 'Los cambios se guardan al momento.', adjustDone: 'Listo', prevR: 'Ronda anterior', nextR: 'Ronda siguiente',
+    summary: 'Quién adivinó qué', sumNone: 'No acertó nadie', sumA: 'artista', sumT: 'título', sumY1: 'año ±1', sumY2: 'año exacto', adjustAria: 'Ajustar puntos de la ronda {n}',
+    playAria: '{name} juega esta partida', playersNote: 'Desactiva a quien no juegue ahora; su nombre se conserva. Hacen falta 2 jugadores activos.', hostBadge: 'anfitrión',
     gameOver: 'Fin de la partida', winOne: '¡Gana {name}!', tie: 'Empate entre {names}', and: ' y ',
     rematch: 'Revancha con los mismos ajustes', home: 'Inicio',
     ytLoading: 'Cargando el reproductor de YouTube…', ytNotReady: 'Cargando el vídeo…', loadingBtn: 'Cargando…',
@@ -163,7 +193,7 @@ const I18N = {
     ytErr153: 'Falta la dirección de origen de la app. Abre la página desde una dirección https.', ytErrN: 'Error {n}',
     simBadge: 'Reproductor simulado', simNote: 'Aquí iría el reproductor de YouTube. El anfitrión vería el vídeo y su título.',
     songsLabel: 'Canciones', decades: 'Décadas', genres: 'Géneros', songLangs: 'Idioma de las canciones', allF: 'Todas', allM: 'Todos',
-    songCount: '{n} canciones con estos filtros', tooFew: 'Muy pocas canciones con estos filtros (mínimo {m}). Quita alguno.',
+    songCount: '{n} canciones con estos filtros', tooFew: 'Muy pocas canciones con estos filtros (mínimo {m}). Quita alguno o elige menos vueltas.',
     footerCatalog: 'Catálogo generado automáticamente con datos abiertos: algún año o vídeo puede estar mal.',
     g_pop: 'Pop', g_rock: 'Rock e indie', g_hiphop: 'Hip hop, R&B y soul', g_dance: 'Dance y electrónica',
     l_es: 'Español', l_en: 'Inglés', l_pt: 'Portugués', l_otro: 'Otros'
@@ -177,9 +207,9 @@ const I18N = {
     continueGame: 'Continue game', savedGame: 'Saved game: round {n} of {m} · {names}',
     restartGame: 'Restart game', restartConfirm: 'Restart? Scores will be lost. Tap again',
     how1: 'Each round one player is the host and the only one who looks at the screen. Press Play; everyone else listens and says the artist, title and year out loud.',
-    how2: 'The host sees the answer on their screen, marks what each player got right and confirms. Then the phone goes to the next host.',
+    how2: 'The host sees the answer on their screen, marks what each player got right and confirms. Then the phone goes to the next host. If you score something wrong, tap “Adjust points”.',
     how3: 'Points: artist 1, title 1, exact year 2; a year off by 1 earns 1. The host does not score in their own round.',
-    how4: '“Take turns” mode: only one person guesses each round and nobody else helps. The host passes the phone to whoever just guessed, who hosts next. Everyone guesses the same number of times and scores are compared at the end.',
+    how4: '“Take turns” mode: there is no host. One person guesses each round without looking at the screen; anyone else plays the song and marks what they got right. Everyone guesses the same number of times and scores are compared at the end.',
     mode: 'Game mode', modeAll: 'Everyone at once', modeTurns: 'Take turns',
     modeAllNote: 'Everyone except the host guesses each round.', modeTurnsNote: 'Only one person guesses each round. Scores are compared at the end.',
     footerProto: 'Prototype with no ads or payments. The songs, years and videos are samples and have not been verified.',
@@ -188,16 +218,20 @@ const I18N = {
     scoreRule: 'Points: artist 1, title 1, exact year 2 (1 if you miss by one year).',
     discarded: '{n} video(s) discarded.', reset: 'Reset', start: 'Start game',
     roundOf: 'Round {n} of {m}', quit: 'Quit', quitConfirm: 'Quit? Tap again',
-    hostBar: 'Host: {name} · only you look', guesserBar: 'Guessing: {name}', groupLook: 'Screen for the whole group',
+    hostBar: 'Host: {name} · only you look', guesserBar: 'Guessing: {name}', guesserNote: "Can't look at the screen", groupLook: 'Screen for the whole group',
     handoffTag: 'Pass the phone to', handoffNote: "They're the host this round. Everyone else, don't look at the screen.", handoffGo: "I'm {name}, start",
-    handoffGuess: '{name} guesses', handoffNoteTurns: "{host} is the host this round. Everyone else, don't look at the screen or give hints.",
+    turnTag: 'Guessing now', turnGo: 'Start round',
+    turnNote: "{name} doesn't look at the screen. Someone else takes the phone, plays the song and marks what they got right. No hints.",
     timerIdle: 'The clock starts when the music plays', timeUp: "Time's up",
     artist: 'Artist', titleBtn: 'Title', year: 'Year', yearOff: 'Year ±1', yearExact: 'Exact year',
     changeSong: 'Change song', videoBroken: "The video doesn't work",
     answer: 'Answer', whoGot: 'Who got it right?', whatGot: 'What did {name} get right?', confirm: 'Confirm points',
     play: '▶ Play', pause: '⏸ Pause',
     roundDone: 'Round {n} of {m} finished', was: 'It was', scoreboard: 'Scoreboard',
-    nextRound: 'Next round', hostBadge: 'host',
+    nextRound: 'Next round', nobody: 'Nobody got it this time', gainHead: '+{n} for {names}!',
+    adjust: 'Adjust points', adjustNote: 'Changes are saved right away.', adjustDone: 'Done', prevR: 'Previous round', nextR: 'Next round',
+    summary: 'Who guessed what', sumNone: 'Nobody got it', sumA: 'artist', sumT: 'title', sumY1: 'year ±1', sumY2: 'exact year', adjustAria: 'Adjust points for round {n}',
+    playAria: '{name} is playing this game', playersNote: 'Turn off anyone not playing right now; their name is kept. You need 2 active players.', hostBadge: 'host',
     gameOver: 'Game over', winOne: '{name} wins!', tie: 'Tie between {names}', and: ' and ',
     rematch: 'Rematch with the same settings', home: 'Home',
     ytLoading: 'Loading the YouTube player…', ytNotReady: 'Loading the video…', loadingBtn: 'Loading…',
@@ -208,7 +242,7 @@ const I18N = {
     ytErr153: "The app's origin address is missing. Open the page from an https address.", ytErrN: 'Error {n}',
     simBadge: 'Simulated player', simNote: 'The YouTube player would go here. The host would see the video and its title.',
     songsLabel: 'Songs', decades: 'Decades', genres: 'Genres', songLangs: 'Song language', allF: 'All', allM: 'All',
-    songCount: '{n} songs with these filters', tooFew: 'Too few songs with these filters (minimum {m}). Remove one.',
+    songCount: '{n} songs with these filters', tooFew: 'Too few songs with these filters (minimum {m}). Remove one or choose fewer laps.',
     footerCatalog: 'Catalog built automatically from open data: a year or video may be wrong.',
     g_pop: 'Pop', g_rock: 'Rock & indie', g_hiphop: 'Hip hop, R&B & soul', g_dance: 'Dance & electronic',
     l_es: 'Spanish', l_en: 'English', l_pt: 'Portuguese', l_otro: 'Other'
@@ -230,7 +264,7 @@ function t(k, p) {
   return p ? r.replace(/\{(\w+)\}/g, (m, n) => (p[n] !== undefined ? p[n] : m)) : r;
 }
 
-const VERSION = '0.23';
+const VERSION = '0.24';
 const KEY = 'adivina-proto-v1';
 // El reproductor siempre es YouTube. El simulado solo se usa dentro de la vista previa de Claude
 // (donde YouTube está bloqueado) o con ?sim en la dirección, para pruebas.
@@ -241,6 +275,7 @@ if (/[?&]sim\b/.test(location.search)) EMBEDDED = true;
 const S = {
   screen: 'home',
   names: DEFAULT_NAMES[LANG].slice(),
+  off: [],          // índices de los jugadores desactivados temporalmente (se conserva su nombre)
   laps: 2,          // vueltas: en cada vuelta todos hacen de anfitrión una vez (rondas = vueltas × jugadores)
   mode: 'all',      // 'all': adivinan todos menos el anfitrión; 'turns': adivina una sola persona por ronda
   timer: 30,
@@ -248,9 +283,13 @@ const S = {
   broken: [],
   f: {dec: [], gen: [], lang: []},   // filtros del catálogo; vacío = todo
   game: null,
-  quitArm: 0
+  quitArm: 0,
+  edit: 0, back: '',   // ronda que se está ajustando y pantalla a la que se vuelve
+  revealAt: 0          // momento en que aparecen los botones de resultados
 };
 
+const LAP_OPTIONS = [1, 2, 3, 4, 5, 7, 10];
+const RESULT_DELAY = 3000;   // ms hasta que aparecen los botones de la pantalla de resultados
 const MODES = ['all', 'turns'];
 const TIMER_OPTIONS = [15, 30, 45, 60, 0]; // segundos; 0 = sin límite
 
@@ -268,7 +307,9 @@ function matches(s, f, skip) {
   return Object.keys(FILTERS).every(k => k === skip || !f[k].length || f[k].some(v => hasF[k](s, v)));
 }
 function filtered() { return CATALOG.filter(s => !S.broken.includes(s.id) && matches(s, S.f)); }
-function minSongs() { return Math.max(1, Math.min(MIN_SONGS, CATALOG.filter(s => !S.broken.includes(s.id)).length)); }
+const activeNames = () => S.names.filter((_, i) => !S.off.includes(i));
+// Con muchas rondas hacen falta más canciones para no repetir (10 de margen para las que se cambien).
+function minSongs() { return Math.max(1, Math.min(Math.max(MIN_SONGS, S.laps * activeNames().length + 10), CATALOG.filter(s => !S.broken.includes(s.id)).length)); }
 function cleanFilters(f) {
   const out = {};
   Object.keys(FILTERS).forEach(k => { out[k] = (f && Array.isArray(f[k]) ? f[k] : []).filter(v => FILTERS[k].includes(v)); });
@@ -293,7 +334,9 @@ function load() {
     const d = JSON.parse(raw);
     if (!/[?&]lang=/.test(location.search) && (d.lang === 'es' || d.lang === 'en')) LANG = d.lang;
     if (Array.isArray(d.names) && d.names.length >= 2 && d.names.length <= 8) S.names = d.names.map(String);
-    if ([1, 2, 3].includes(d.laps)) S.laps = d.laps;   // el antiguo ajuste «rondas» se ignora
+    if (Array.isArray(d.off)) S.off = d.off.filter(i => Number.isInteger(i) && i >= 0 && i < S.names.length);
+    if (activeNames().length < 2) S.off = [];
+    if (LAP_OPTIONS.includes(d.laps)) S.laps = d.laps;   // el antiguo ajuste «rondas» se ignora
     if (MODES.includes(d.mode)) S.mode = d.mode;
     if (TIMER_OPTIONS.includes(d.timer)) S.timer = d.timer;
     if (Array.isArray(d.broken)) S.broken = d.broken.map(String);
@@ -302,14 +345,17 @@ function load() {
 }
 // Partida en curso: se guarda con cada cambio de pantalla y cada jugada, para poder continuarla tras cerrar el juego.
 const GAME_KEY = 'adivina-partida-v1';
-const GAME_FIELDS = ['mode', 'names', 'order', 'ptr', 'round', 'scores', 'picks', 'lastGain', 'lastHost', 'lastSong'];
+const GAME_FIELDS = ['mode', 'names', 'order', 'ptr', 'round', 'scores', 'picks', 'lastGain', 'lastSong', 'hist', 'first'];
+// La pantalla de ajustar puntos se abre encima de otra (S.back), que es la que cuenta para guardar y para el aviso al salir.
+const baseScreen = () => (S.screen === 'edit' ? S.back : S.screen);
 function saveGame() {
   try {
     const g = S.game;
     if (!g) return;
-    if (S.screen === 'end') { localStorage.removeItem(GAME_KEY); return; }
-    if (!['handoff', 'round', 'board'].includes(S.screen)) return;   // en el inicio se conserva la última guardada
-    const d = {v: 1, screen: S.screen, rounds: g.rounds, at: Date.now()};
+    const screen = baseScreen();
+    if (screen === 'end') { localStorage.removeItem(GAME_KEY); return; }
+    if (!['handoff', 'round', 'board'].includes(screen)) return;   // en el inicio se conserva la última guardada
+    const d = {v: 1, screen, rounds: g.rounds, at: Date.now()};
     GAME_FIELDS.forEach(k => { d[k] = g[k]; });
     localStorage.setItem(GAME_KEY, JSON.stringify(d));
   } catch (e) {}
@@ -324,7 +370,7 @@ function savedGame() {
 }
 function resumeGame() {
   const d = savedGame(); if (!d) return;
-  S.game = {mode: 'all', playing: false, picks: [], lastGain: null, lastHost: 0, lastSong: null, rounds: d.rounds};
+  S.game = {mode: 'all', playing: false, picks: [], lastGain: null, lastSong: null, hist: [], first: d.mode === 'turns' && !d.hist ? 1 : 0, rounds: d.rounds};   // en la 0.23 empezaba adivinando el segundo jugador
   GAME_FIELDS.forEach(k => { if (d[k] !== undefined) S.game[k] = d[k]; });
   teardownRound();
   // Una ronda a medias se retoma desde el relevo (misma canción, puntuación de la ronda en blanco).
@@ -334,15 +380,19 @@ function resumeGame() {
   if (S.screen === 'board') showSong();
 }
 function restartGame() {
-  const d = savedGame(); if (!d) return startGame();
-  S.names = d.names.slice();
-  S.mode = d.mode === 'turns' ? 'turns' : 'all';
-  if ([1, 2, 3].includes(d.rounds / d.names.length)) S.laps = d.rounds / d.names.length;
-  startGame();
+  const d = savedGame();
+  if (d) replay(d); else startGame();
+}
+// Otra partida con los jugadores, el modo y las vueltas de la partida dada.
+function replay(g) {
+  const laps = g.rounds / g.names.length;
+  S.mode = g.mode === 'turns' ? 'turns' : 'all';
+  if (LAP_OPTIONS.includes(laps)) S.laps = laps;
+  startGame(g.names);
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({names: S.names, laps: S.laps, mode: S.mode, timer: S.timer, broken: S.broken, f: S.f, lang: LANG}));
+    localStorage.setItem(KEY, JSON.stringify({names: S.names, off: S.off, laps: S.laps, mode: S.mode, timer: S.timer, broken: S.broken, f: S.f, lang: LANG}));
   } catch (e) {}
 }
 
@@ -378,10 +428,10 @@ function pts(p) {
 }
 function song() { const g = S.game; return g.order[g.ptr % g.order.length]; }
 function hostIdx() { const g = S.game; return g.round % g.names.length; }
-// Modo por turnos: adivina el jugador que va después del anfitrión, que será el anfitrión de la ronda siguiente.
+// Modo por turnos: no hay anfitrión y en cada ronda adivina un solo jugador.
 const byTurns = () => S.game.mode === 'turns';
-const guesserOf = h => (h + 1) % S.game.names.length;
-const canGuess = (i, h) => (byTurns() ? i === guesserOf(h) : i !== h);
+const guesserOf = r => (r + (S.game.first || 0)) % S.game.names.length;
+const canGuess = (i, r) => (byTurns() ? i === guesserOf(r) : i !== r % S.game.names.length);
 function initPicks() {
   const g = S.game;
   g.picks = g.names.map(() => ({a: 0, t: 0, y: 0}));
@@ -573,20 +623,23 @@ function viewHome() {
 
 function viewSetup() {
   const n = S.names.length;
-  const rows = S.names.map((nm, i) => `<div class="row">
+  const act = activeNames().length;
+  const rows = S.names.map((nm, i) => { const on = !S.off.includes(i); return `<div class="row${on ? '' : ' off'}">
+      <button class="switch" role="switch" data-a="onoff" data-i="${i}" aria-checked="${on}" ${on && act <= 2 ? 'disabled' : ''} aria-label="${t('playAria', {name: esc(nm.trim() || t('playerPh', {n: i + 1}))})}"><i></i></button>
       <input type="text" data-name="${i}" value="${esc(nm)}" maxlength="18" placeholder="${t('playerPh', {n: i + 1})}" aria-label="${t('playerAria', {n: i + 1})}" autocomplete="off">
-      <button class="small ghost" data-a="delp" data-i="${i}" ${n <= 2 ? 'disabled' : ''} aria-label="${t('removeAria', {n: i + 1})}">✕</button>
-    </div>`).join('');
+      <button class="small ghost" data-a="delp" data-i="${i}" ${n <= 2 || (on && act <= 2) ? 'disabled' : ''} aria-label="${t('removeAria', {n: i + 1})}">✕</button>
+    </div>`; }).join('');
   return `<div class="row"><button class="small ghost" data-a="home">${t('back')}</button></div>
   <h2>${t('players')}</h2>
   <div class="stack">${rows}
     <button class="ghost" data-a="addp" ${n >= 8 ? 'disabled' : ''}>${t('addPlayer')}</button></div>
+  <p class="muted">${t('playersNote')}</p>
   <h2>${t('mode')}</h2>
   <div class="chips" role="group" aria-label="${t('mode')}">${chip('mode', 'all', S.mode, t('modeAll'))}${chip('mode', 'turns', S.mode, t('modeTurns'))}</div>
   <p class="muted" id="modeNote">${t(S.mode === 'turns' ? 'modeTurnsNote' : 'modeAllNote')}</p>
   <h2>${t('laps')}</h2>
-  <div class="chips">${[1, 2, 3].map(r => chip('laps', r, S.laps, r)).join('')}</div>
-  <p class="muted" id="lapsNote">${t(S.mode === 'turns' ? 'lapsNoteTurns' : 'lapsNote', {r: S.laps * n, n: S.laps, v: t(S.laps === 1 ? 'vez' : 'veces')})}</p>
+  <div class="chips">${LAP_OPTIONS.map(r => chip('laps', r, S.laps, r)).join('')}</div>
+  <p class="muted" id="lapsNote">${t(S.mode === 'turns' ? 'lapsNoteTurns' : 'lapsNote', {r: S.laps * act, n: S.laps, v: t(S.laps === 1 ? 'vez' : 'veces')})}</p>
   <h2>${t('timerLabel')}</h2>
   <div class="chips">${TIMER_OPTIONS.map(x => chip('timer', x, S.timer, x ? t('secShort', {n: x}) : t('noLimit'))).join('')}</div>
   ${viewFilters()}
@@ -626,12 +679,13 @@ function updateRoundHead() {
   const g = S.game;
   document.getElementById('rhead').innerHTML = `<span class="badge">${t('roundOf', {n: g.round + 1, m: g.rounds})}</span><span class="grow"></span>
       <button class="small ghost" data-a="quit" id="quitBtn">${t('quit')}</button>`;
-  document.getElementById('hostcard').innerHTML = `<div>${t('hostBar', {name: esc(g.names[hostIdx()])})}</div>`
-    + (byTurns() ? `<div class="guesser">${t('guesserBar', {name: esc(g.names[guesserOf(hostIdx())])})}</div>` : '');
+  document.getElementById('hostcard').innerHTML = byTurns()
+    ? `<div class="guesser">${t('guesserBar', {name: esc(g.names[guesserOf(g.round)])})}</div><div>${t('guesserNote')}</div>`
+    : t('hostBar', {name: esc(g.names[hostIdx()])});
 }
 
-function pickRow(i) {
-  const g = S.game, p = g.picks[i];
+function pickRow(i, p) {
+  const g = S.game;
   const yLabel = p.y === 2 ? t('yearExact') : p.y === 1 ? t('yearOff') : t('year');
   return `<div class="card pick"><div class="row"><span class="name grow">${esc(g.names[i])}</span><span class="tot">+${pts(p)}</span></div>
     <div class="row">
@@ -642,11 +696,11 @@ function pickRow(i) {
 }
 
 function viewBelow() {
-  const g = S.game, s = song(), h = hostIdx();
-  const rows = g.names.map((_, i) => canGuess(i, h) ? pickRow(i) : '').join('');
+  const g = S.game, s = song();
+  const rows = g.names.map((_, i) => canGuess(i, g.round) ? pickRow(i, g.picks[i]) : '').join('');
   return `<div class="card answer"><div class="muted">${t('answer')}</div>
       <div class="a1">${esc(s.artist)}</div><div class="a2">${esc(s.title)}</div><div class="a3">${s.year}</div></div>
-    <h2>${byTurns() ? t('whatGot', {name: esc(g.names[guesserOf(h)])}) : t('whoGot')}</h2>${rows}
+    <h2>${byTurns() ? t('whatGot', {name: esc(g.names[guesserOf(g.round)])}) : t('whoGot')}</h2>${rows}
     <button class="primary" data-a="confirm">${t('confirm')}</button>
     <div class="row wrap"><button class="small ghost" data-a="skip">${t('changeSong')}</button>
       <button class="small ghost" data-a="broken">${t('videoBroken')}</button></div>`;
@@ -668,17 +722,17 @@ function rankRows(showGain) {
   const order = g.names.map((n, i) => i).sort((a, b) => g.scores[b] - g.scores[a]);
   return order.map((i, k) => {
     let badge = '';
-    if (showGain && g.lastGain) badge = i === g.lastHost ? `<span class="gain host">${t('hostBadge')}</span>` : canGuess(i, g.lastHost) ? `<span class="gain">+${g.lastGain[i]}</span>` : '';
-    return `<div class="rank"><span class="pos">${k + 1}</span><span class="nm">${esc(g.names[i])}</span>${badge}<span class="sc">${g.scores[i]}</span></div>`;
+    if (showGain && g.lastGain) badge = canGuess(i, g.round - 1) ? `<span class="gain">+${g.lastGain[i]}</span>` : byTurns() ? '' : `<span class="gain host">${t('hostBadge')}</span>`;
+    return `<div class="rank" style="--k:${k}"><span class="pos">${k + 1}</span><span class="nm">${esc(g.names[i])}</span>${badge}<span class="sc">${g.scores[i]}</span></div>`;
   }).join('');
 }
 
 function viewHandoff() {
-  const g = S.game, name = esc(g.names[hostIdx()]);
+  const g = S.game, turns = byTurns(), name = esc(g.names[turns ? guesserOf(g.round) : hostIdx()]);
   return `<div class="hero stack"><span class="badge" style="align-self:flex-start">${t('roundOf', {n: g.round + 1, m: g.rounds})}</span>
-    <span class="tag">${t('handoffTag')}</span><h1>${name}</h1>${byTurns() ? `<p class="big">${t('handoffGuess', {name: esc(g.names[guesserOf(hostIdx())])})}</p>` : ''}
-    <p class="muted">${byTurns() ? t('handoffNoteTurns', {host: name}) : t('handoffNote')}</p></div>
-    <button class="primary" data-a="go">${t('handoffGo', {name})}</button>`;
+    <span class="tag">${t(turns ? 'turnTag' : 'handoffTag')}</span><h1>${name}</h1>
+    <p class="muted">${turns ? t('turnNote', {name}) : t('handoffNote')}</p></div>
+    <button class="primary" data-a="go">${turns ? t('turnGo') : t('handoffGo', {name})}</button>${adjustBtn()}`;
 }
 
 // ---------- temporizador de respuesta ----------
@@ -722,23 +776,68 @@ function updateTimer() {
   el.innerHTML = `<div class="timer ${cls}" role="timer"><span class="tnum">${secs}</span><div class="tright"><div class="tbar"><i style="width:${(left / total * 100).toFixed(1)}%"></i></div><div class="muted">${g.timeUp ? t('timeUp') : !g.timerEnd ? t('timerIdle') : '&nbsp;'}</div></div></div>`;
 }
 
+// ---------- resultados ----------
+// Las celebraciones y la espera de los botones solo se ven al llegar desde la ronda, no al volver de ajustar puntos.
+const isFresh = () => S.revealAt > Date.now();
+const adjustBtn = () => (S.game.hist.length ? `<button class="small ghost" data-a="edit" data-i="${S.game.hist.length - 1}">${t('adjust')}</button>` : '');
+const later = html => `<div class="stack later${isFresh() ? '' : ' on'}" id="later">${html}</div>`;
+let revealId = null;
+function scheduleReveal() {
+  clearTimeout(revealId);
+  if (isFresh()) revealId = setTimeout(() => { const el = document.getElementById('later'); if (el) el.classList.add('on'); }, S.revealAt - Date.now());
+}
+function confetti() {
+  if (!isFresh()) return '';
+  const colors = ['#ff5c8a', '#ffc857', '#4ade80', '#7dd3fc', '#f4f1ff'];
+  return `<div class="conf" aria-hidden="true">${Array.from({length: 40}, (_, i) =>
+    `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${colors[i % colors.length]};animation-delay:${(Math.random() * 0.9).toFixed(2)}s"></i>`).join('')}</div>`;
+}
+const joinNames = idx => idx.map(i => esc(S.game.names[i])).join(t('and'));
+
 function viewBoard() {
-  const g = S.game, nextHost = g.names[hostIdx()];
-  const s = g.lastSong;
-  return `<span class="tag">${t('groupLook')}</span><span class="badge" style="align-self:flex-start">${t('roundDone', {n: g.round, m: g.rounds})}</span>
-    <div class="card"><div class="muted">${t('was')}</div><div class="a2" style="font-weight:800;font-size:20px">${esc(s.artist)} · ${esc(s.title)} · ${s.year}</div></div>
-    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div>
-    <button class="primary" data-a="next">${t('nextRound', {n: g.round + 1, name: esc(nextHost)})}</button>`;
+  const g = S.game, s = g.lastSong;
+  const max = Math.max(...g.lastGain), best = g.names.map((_, i) => i).filter(i => g.lastGain[i] === max);
+  return `<div class="stack${isFresh() ? ' fresh' : ''}"><span class="tag">${t('groupLook')}</span><span class="badge" style="align-self:flex-start">${t('roundDone', {n: g.round, m: g.rounds})}</span>
+    <div class="result${max ? '' : ' none'}"><div class="emo" aria-hidden="true">${max ? '🎉' : '🙈'}</div>
+      <h1>${max ? t('gainHead', {n: max, names: joinNames(best)}) : t('nobody')}</h1>
+      <div>${t('was')}</div><div class="big">${esc(s.title)}</div><div>${esc(s.artist)} · ${s.year}</div></div>
+    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(true)}</div></div>
+    ${later(`<button class="primary" data-a="next">${t('nextRound')}</button>`)}${adjustBtn()}${max ? confetti() : ''}`;
+}
+
+const pickText = p => [p.a && t('sumA'), p.t && t('sumT'), p.y === 2 ? t('sumY2') : p.y === 1 && t('sumY1')].filter(Boolean).join(', ');
+function viewSummary() {
+  const g = S.game;
+  if (!g.hist.length) return '';
+  return `<h2>${t('summary')}</h2><div class="card">${g.hist.map((h, k) => {
+    const got = g.names.map((n, i) => (canGuess(i, h.r) && pts(h.picks[i]) ? `<div><b>${esc(n)}</b>: ${pickText(h.picks[i])} <span class="tot">+${pts(h.picks[i])}</span></div>` : '')).join('');
+    return `<div class="sum"><span class="badge">${h.r + 1}</span><div class="grow"><div class="muted">${esc(h.song.artist)} · ${esc(h.song.title)} · ${h.song.year}</div>${got || `<div>${t('sumNone')}</div>`}</div>
+      <button class="small ghost" data-a="edit" data-i="${k}" aria-label="${t('adjustAria', {n: h.r + 1})}">✎</button></div>`;
+  }).join('')}</div>`;
 }
 
 function viewEnd() {
   const g = S.game, max = Math.max(...g.scores);
-  const winners = g.names.filter((_, i) => g.scores[i] === max);
-  const title = winners.length === 1 ? t('winOne', {name: esc(winners[0])}) : t('tie', {names: winners.map(esc).join(t('and'))});
-  return `<div class="hero stack"><span class="tag">${t('gameOver')}</span><h1>${title}</h1></div>
-    <div class="card">${rankRows(false)}</div>
-    <button class="primary" data-a="rematch">${t('rematch')}</button>
-    <button class="ghost" data-a="home">${t('home')}</button>`;
+  const winners = g.names.map((_, i) => i).filter(i => g.scores[i] === max);
+  return `<div class="stack${isFresh() ? ' fresh' : ''}"><div class="result"><div class="emo" aria-hidden="true">🏆</div><span class="tag">${t('gameOver')}</span>
+      <h1>${t(winners.length === 1 ? 'winOne' : 'tie', {name: joinNames(winners), names: joinNames(winners)})}</h1></div>
+    <div class="card">${rankRows(false)}</div></div>
+    ${later(`<button class="primary" data-a="rematch">${t('rematch')}</button>
+    <button class="ghost" data-a="home">${t('home')}</button>`)}
+    ${viewSummary()}${confetti()}`;
+}
+
+// Ajustar los puntos de una ronda ya jugada (S.edit = posición en g.hist). La marca se aplica al momento.
+function viewEdit() {
+  const g = S.game, h = g.hist[S.edit];
+  const nav = (d, label, sign) => `<button class="small ghost" data-a="edit" data-i="${S.edit + d}" aria-label="${label}" ${g.hist[S.edit + d] ? '' : 'disabled'}>${sign}</button>`;
+  return `<h2>${t('adjust')}</h2>
+    <div class="row">${nav(-1, t('prevR'), '‹')}<span class="grow" style="text-align:center;font-weight:700">${t('roundOf', {n: h.r + 1, m: g.rounds})}</span>${nav(1, t('nextR'), '›')}</div>
+    <div class="card answer"><div class="a2" style="font-weight:800">${esc(h.song.artist)}</div><div class="a2">${esc(h.song.title)}</div><div class="a2">${h.song.year}</div></div>
+    ${g.names.map((_, i) => (canGuess(i, h.r) ? pickRow(i, h.picks[i]) : '')).join('')}
+    <p class="muted">${t('adjustNote')}</p>
+    <button class="primary" data-a="editdone">${t('adjustDone')}</button>
+    <h2>${t('scoreboard')}</h2><div class="card">${rankRows(false)}</div>`;
 }
 
 const $round = document.getElementById('roundApp');
@@ -761,10 +860,11 @@ function render() {
     updateRoundHead(); updateTimer(); updateBelow();
     prime(); updateControls();
   } else {
-    if (S.screen !== 'board' && S.screen !== 'handoff') teardownRound();   // en el marcador se conserva el reproductor para la siguiente ronda
+    if (!['board', 'handoff'].includes(baseScreen())) teardownRound();   // en el marcador se conserva el reproductor para la siguiente ronda
     $round.hidden = true; $app.hidden = false;
-    const v = {home: viewHome, setup: viewSetup, handoff: viewHandoff, board: viewBoard, end: viewEnd}[S.screen];
+    const v = {home: viewHome, setup: viewSetup, handoff: viewHandoff, board: viewBoard, end: viewEnd, edit: viewEdit}[S.screen];
     $app.innerHTML = v();
+    scheduleReveal();
   }
   // Solo se vuelve arriba al cambiar de pantalla: al tocar botones de la misma pantalla (ajustes) se queda donde estaba.
   if (S.screen !== lastScreen) window.scrollTo(0, 0);
@@ -772,18 +872,18 @@ function render() {
   saveGame();
 }
 
-// Aviso nativo del navegador si se recarga o se sale en mitad de una partida (la partida no se guarda).
+// Aviso nativo del navegador si se recarga o se sale en mitad de una partida (la ronda a medias no se guarda).
 // Chrome solo lo muestra si ya se ha tocado la página, cosa que siempre pasa al empezar una partida.
-const inGame = () => !!S.game && ['handoff', 'round', 'board'].includes(S.screen);
+const inGame = () => !!S.game && ['handoff', 'round', 'board'].includes(baseScreen());
 window.addEventListener('beforeunload', e => { if (inGame()) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- acciones ----------
-function startGame() {
-  const names = S.names.map((n, i) => n.trim() || t('playerPh', {n: i + 1}));
-  S.names = names.slice();
+function startGame(players) {
+  if (!players) S.names = S.names.map((n, i) => n.trim() || t('playerPh', {n: i + 1}));
+  const names = players ? players.slice() : activeNames();
   save();
   const pool = filtered();
-  S.game = {mode: S.mode, names, order: shuffle(pool.length >= 3 ? pool : CATALOG), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], playing: false, lastGain: null, lastHost: 0, lastSong: null, rounds: S.laps * names.length};
+  S.game = {mode: S.mode, names, order: shuffle(pool.length >= 3 ? pool : CATALOG), ptr: 0, round: 0, scores: names.map(() => 0), picks: [], playing: false, lastGain: null, lastSong: null, hist: [], first: 0, rounds: S.laps * names.length};
   initPicks();
   teardownRound();
   S.screen = 'handoff';
@@ -814,21 +914,26 @@ function togglePlay() {
   if (yt.getPlayerState() === 1) yt.pauseVideo(); else yt.playVideo();
 }
 function cyclePick(i, k) {
-  const p = S.game.picks[i];
+  const g = S.game, h = S.screen === 'edit' ? g.hist[S.edit] : null;
+  const p = (h || g).picks[i], before = pts(p);
   if (k === 'y') p.y = (p.y + 1) % 3;
   else p[k] = p[k] ? 0 : 1;
-  updateBelow();
+  if (!h) { updateBelow(); return; }
+  g.scores[i] += pts(p) - before;
+  if (h.r === g.round - 1) g.lastGain[i] = pts(p);
+  render();
 }
 function confirmRound() {
-  const g = S.game, h = hostIdx();
-  g.lastGain = g.names.map((_, i) => canGuess(i, h) ? pts(g.picks[i]) : 0);
+  const g = S.game;
+  g.lastGain = g.names.map((_, i) => canGuess(i, g.round) ? pts(g.picks[i]) : 0);
   g.lastGain.forEach((x, i) => { g.scores[i] += x; });
-  g.lastHost = h;
   g.lastSong = song();
+  g.hist.push({r: g.round, song: {artist: g.lastSong.artist, title: g.lastSong.title, year: g.lastSong.year}, picks: g.picks});
   g.round++;
   g.ptr++;
   try { if (yt && ytReady) yt.pauseVideo(); } catch (e) {}
   simStop(); stopTick(); g.playing = false;
+  S.revealAt = Date.now() + RESULT_DELAY;
   S.screen = g.round >= g.rounds ? 'end' : 'board';
   render();
   // Mientras se mira el marcador, se deja ya cargada (sin reproducir) la canción de la siguiente ronda.
@@ -843,7 +948,15 @@ function onClick(e) {
     case 'new': S.screen = 'setup'; render(); break;
     case 'home': S.screen = 'home'; render(); break;
     case 'addp': if (S.names.length < 8) { S.names.push(''); render(); } break;
-    case 'delp': if (S.names.length > 2) { S.names.splice(i, 1); render(); } break;
+    case 'delp': if (S.names.length > 2) { S.names.splice(i, 1); S.off = S.off.filter(x => x !== i).map(x => (x > i ? x - 1 : x)); save(); render(); } break;
+    case 'onoff':
+      if (S.off.includes(i)) S.off = S.off.filter(x => x !== i);
+      else if (activeNames().length > 2) S.off.push(i);
+      save(); render(); break;
+    case 'edit':
+      if (S.screen !== 'edit') S.back = S.screen;
+      S.edit = i; S.revealAt = 0; S.screen = 'edit'; render(); break;
+    case 'editdone': S.screen = S.back; render(); break;
     case 'laps': S.laps = Number(v); save(); render(); break;
     case 'mode': S.mode = v; save(); render(); break;
     case 'timer': S.timer = Number(v); save(); render(); break;
@@ -864,7 +977,7 @@ function onClick(e) {
     case 'confirm': confirmRound(); break;
     case 'next': S.screen = 'handoff'; render(); break;
     case 'go': initPicks(); S.screen = 'round'; render(); break;
-    case 'rematch': startGame(); break;
+    case 'rematch': replay(S.game); break;
     case 'resume': resumeGame(); break;
     case 'restart': {
       const now = Date.now();

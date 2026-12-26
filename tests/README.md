@@ -11,3 +11,4 @@ Las capturas de pantalla se guardan en /tmp. `test_repo.py` comprueba también l
 `test_scroll.py` prueba que los botones de ajustes no hacen saltar la página arriba.
 `test_resume.py` prueba que la partida en curso se guarda y se puede continuar o reiniciar.
 `test_turns.py` prueba el modo «Por turnos» (adivina una sola persona por ronda), también al continuar o reiniciar la partida.
+`test_results.py` prueba la pantalla de resultados, ajustar puntos, el resumen final y los jugadores desactivados.
